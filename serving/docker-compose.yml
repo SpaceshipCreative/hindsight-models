@@ -1,0 +1,108 @@
+networks:
+  hindsight-custom-net:
+    name: hindsight-custom-net
+    driver: bridge
+
+services:
+  glide-decision:
+    build:
+      context: ./glide
+      dockerfile: Dockerfile
+    image: hindsight-custom/glide-2b:cu130
+    container_name: custom-glide-decision
+    restart: unless-stopped
+    networks:
+      - hindsight-custom-net
+    ports:
+      - "127.0.0.1:8001:8001"
+      - "${BIND_HOST:-127.0.0.1}:8001:8001"
+    volumes:
+      - ${MODELS_DIR:-/opt/models}/${GLIDE_MODEL_DIR:-fastino/GLiDE-2B-hindsight-v1}:/model:ro
+    environment:
+      - GLIDE_MODEL=/model
+      - GLIDE_MODEL_NAME=glide-2b
+      - GLIDE_MAX_BATCH=16
+      - GLIDE_TOKEN_BUDGET=16384
+      - CUDA_MEMORY_FRACTION=${GLIDE_CUDA_MEMORY_FRACTION:-0.10}
+      - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=5)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  harrier-embed:
+    image: ghcr.io/huggingface/text-embeddings-inference:${TEI_IMAGE_TAG:-120-1.9.4}
+    container_name: custom-harrier-embed
+    restart: unless-stopped
+    networks:
+      - hindsight-custom-net
+    ports:
+      - "127.0.0.1:8002:80"
+      - "${BIND_HOST:-127.0.0.1}:8002:80"
+    volumes:
+      - ${MODELS_DIR:-/opt/models}/${HARRIER_MODEL_DIR:-microsoft/harrier-oss-v1-0.6b-hindsight-v1}:/model:ro
+    command:
+      - --model-id
+      - /model
+      - --auto-truncate
+      - --max-concurrent-requests
+      - "512"
+      - --max-batch-tokens
+      - "16384"
+      - --max-client-batch-size
+      - "64"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:80/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 45s
+
+  jina-reranker:
+    build:
+      context: ./jina-reranker
+      dockerfile: Dockerfile
+    image: hindsight-custom/jina-reranker-v3.5:cu130
+    container_name: custom-jina-reranker
+    restart: unless-stopped
+    networks:
+      - hindsight-custom-net
+    ports:
+      - "127.0.0.1:8003:8003"
+      - "${BIND_HOST:-127.0.0.1}:8003:8003"
+    volumes:
+      - ${MODELS_DIR:-/opt/models}/${JINA_MODEL_DIR:-jinaai/jina-reranker-v3.5}:/model:ro
+    environment:
+      - RERANKER_MODEL_PATH=/model
+      - RERANKER_MODEL_NAME=jinaai/jina-reranker-v3.5
+      - CUDA_MEMORY_FRACTION=${JINA_CUDA_MEMORY_FRACTION:-0.10}
+      - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health', timeout=5)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s

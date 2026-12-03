@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.pyo
+.env
+data/
+data_smoke/
+runs/
+*.safetensors
+*.bin
+.DS_Store
+glide-lora/HF_README.md
+harrier-lora/HF_README.md

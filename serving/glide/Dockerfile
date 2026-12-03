@@ -1,0 +1,54 @@
+FROM vllm/vllm-openai:v0.32.0
+
+# Install flash-linear-attention + fla-core so GLiDE linear-attention layers use fast GPU FLA/Triton kernels
+RUN python3 -m pip install --no-cache-dir --no-deps fla-core==0.5.2 flash-linear-attention==0.5.2 \
+    && python3 -c "import fla; from fla.ops.gated_delta_rule import chunk_gated_delta_rule, fused_recurrent_gated_delta_rule; import torch; print(\"FLA OK:\", chunk_gated_delta_rule, \"CUDA:\", torch.version.cuda)"
+
+# causal-conv1d from source for sm_120 (Blackwell). GLiDE's depthwise conv layers call
+# causal_conv1d_fn/causal_conv1d_update; without the extension both silently fall back to
+# slow PyTorch loops (the startup warning "causal_conv1d is not installed").
+ARG CUDA_ARCH_LIST="12.0;12.0+ptx"
+RUN apt-get update && apt-get install -y --no-install-recommends git ninja-build build-essential \
+    && rm -rf /var/lib/apt/lists/* \
+    && python3 -m pip install --no-cache-dir ninja packaging setuptools wheel \
+    && git clone -q --depth 1 https://github.com/Dao-AILab/causal-conv1d.git /tmp/causal-conv1d \
+    && python3 - <<'PY'
+import pathlib
+p = pathlib.Path("/tmp/causal-conv1d/setup.py")
+s = p.read_text()
+if "arch=compute_120,code=sm_120" not in s:
+    s = s.replace('cc_flag.append("arch=compute_90,code=sm_90")',
+                  'cc_flag.append("arch=compute_90,code=sm_90")\n            cc_flag.append("-gencode")\n            cc_flag.append("arch=compute_120,code=sm_120")', 1)
+p.write_text(s)
+assert "arch=compute_120,code=sm_120" in p.read_text(), "sm_120 gencode missing from setup.py"
+print("setup.py gencode includes sm_120")
+PY
+RUN cd /tmp/causal-conv1d && TORCH_CUDA_ARCH_LIST="${CUDA_ARCH_LIST}" FORCE_CUDA=1 \
+      python3 -m pip install --no-cache-dir --no-build-isolation --no-deps --no-binary causal-conv1d -v . \
+    && python3 -c "import causal_conv1d; print(\"causal_conv1d\", causal_conv1d.__version__)" \
+    && rm -rf /tmp/causal-conv1d
+
+# Optional per-process VRAM cap via CUDA_MEMORY_FRACTION env var (loaded automatically via sitecustomize).
+# Also persists the Triton kernel cache so restarts skip the ~40 s recompile.
+RUN cat <<'PY' > /usr/local/lib/python3.12/dist-packages/sitecustomize.py
+import os
+_frac = os.environ.get("CUDA_MEMORY_FRACTION")
+if _frac:
+    try:
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.set_per_process_memory_fraction(float(_frac), 0)
+    except Exception:
+        pass
+PY
+
+ENV PYTHONPATH=/model
+ENV PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+ENV TRITON_CACHE_DIR=/opt/triton-cache
+ENV GLIDE_MODEL=/model
+ENV GLIDE_MODEL_NAME=glide-2b
+ENV GLIDE_MAX_BATCH=16
+ENV GLIDE_TOKEN_BUDGET=16384
+
+EXPOSE 8001
+ENTRYPOINT ["uvicorn", "glide.server:app", "--host", "0.0.0.0", "--port", "8001"]

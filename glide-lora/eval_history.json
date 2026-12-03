@@ -1,0 +1,542 @@
+[
+  {
+    "step": 0,
+    "epoch": 0.0,
+    "metrics": {
+      "overall_acc": 81.67,
+      "ece": 0.66,
+      "brier": 0.3139,
+      "impact_catch_recall": 98.67,
+      "impact_skip_specificity": 94.44,
+      "impact_counts": {
+        "tp": 222,
+        "fn": 3,
+        "tn": 85,
+        "fp": 5
+      },
+      "tasks": {
+        "consolidation_nli": {
+          "acc": 91.49,
+          "n": 235,
+          "loss": 0.2625
+        },
+        "consolidation_triage": {
+          "acc": 79.82,
+          "n": 446,
+          "loss": 0.6129
+        },
+        "depth": {
+          "acc": 65.12,
+          "n": 86,
+          "loss": 1.5469
+        },
+        "impact_depends": {
+          "acc": 97.78,
+          "n": 45,
+          "loss": 0.3917
+        },
+        "impact_direct": {
+          "acc": 100.0,
+          "n": 45,
+          "loss": 0.2727
+        },
+        "impact_maybe": {
+          "acc": 60.0,
+          "n": 45,
+          "loss": 1.0033
+        },
+        "impact_rename": {
+          "acc": 92.22,
+          "n": 90,
+          "loss": 0.6885
+        },
+        "impact_skip": {
+          "acc": 94.44,
+          "n": 90,
+          "loss": 0.5077
+        },
+        "keep_noul": {
+          "acc": 83.72,
+          "n": 86,
+          "loss": 0.3284
+        },
+        "rank": {
+          "acc": 95.86,
+          "n": 145,
+          "loss": 1.7216
+        },
+        "replay_general": {
+          "acc": 90.98,
+          "n": 244,
+          "loss": 0.0867,
+          "kl": 0.0
+        },
+        "sufficient_hotpot": {
+          "acc": 63.81,
+          "n": 257,
+          "loss": 1.1749
+        },
+        "sufficient_squad2": {
+          "acc": 68.9,
+          "n": 164,
+          "loss": 1.0385
+        },
+        "sufficient_synth": {
+          "acc": 71.93,
+          "n": 57,
+          "loss": 0.9429
+        }
+      }
+    }
+  },
+  {
+    "step": 150,
+    "epoch": 0.608,
+    "metrics": {
+      "overall_acc": 92.48,
+      "ece": 5.52,
+      "brier": 0.1442,
+      "impact_catch_recall": 99.11,
+      "impact_skip_specificity": 98.89,
+      "impact_counts": {
+        "tp": 223,
+        "fn": 2,
+        "tn": 89,
+        "fp": 1
+      },
+      "tasks": {
+        "consolidation_nli": {
+          "acc": 97.87,
+          "n": 235,
+          "loss": 0.1613
+        },
+        "consolidation_triage": {
+          "acc": 91.7,
+          "n": 446,
+          "loss": 0.2885
+        },
+        "depth": {
+          "acc": 98.84,
+          "n": 86,
+          "loss": 0.2894
+        },
+        "impact_depends": {
+          "acc": 100.0,
+          "n": 45,
+          "loss": 0.1467
+        },
+        "impact_direct": {
+          "acc": 100.0,
+          "n": 45,
+          "loss": 0.1337
+        },
+        "impact_maybe": {
+          "acc": 100.0,
+          "n": 45,
+          "loss": 0.1254
+        },
+        "impact_rename": {
+          "acc": 97.78,
+          "n": 90,
+          "loss": 0.2872
+        },
+        "impact_skip": {
+          "acc": 98.89,
+          "n": 90,
+          "loss": 0.212
+        },
+        "keep_noul": {
+          "acc": 86.05,
+          "n": 86,
+          "loss": 0.2642
+        },
+        "rank": {
+          "acc": 98.62,
+          "n": 145,
+          "loss": 0.9704
+        },
+        "replay_general": {
+          "acc": 90.57,
+          "n": 244,
+          "loss": 0.0925,
+          "kl": 0.0157
+        },
+        "sufficient_hotpot": {
+          "acc": 80.93,
+          "n": 257,
+          "loss": 0.6932
+        },
+        "sufficient_squad2": {
+          "acc": 88.41,
+          "n": 164,
+          "loss": 0.5951
+        },
+        "sufficient_synth": {
+          "acc": 96.49,
+          "n": 57,
+          "loss": 0.3704
+        }
+      }
+    }
+  },
+  {
+    "step": 247,
+    "epoch": 1.0,
+    "metrics": {
+      "overall_acc": 93.27,
+      "ece": 5.37,
+      "brier": 0.1369,
+      "impact_catch_recall": 98.22,
+      "impact_skip_specificity": 98.89,
+      "impact_counts": {
+        "tp": 221,
+        "fn": 4,
+        "tn": 89,
+        "fp": 1
+      },
+      "tasks": {
+        "consolidation_nli": {
+          "acc": 98.3,
+          "n": 235,
+          "loss": 0.1629
+        },
+        "consolidation_triage": {
+          "acc": 92.38,
+          "n": 446,
+          "loss": 0.2811
+        },
+        "depth": {
+          "acc": 97.67,
+          "n": 86,
+          "loss": 0.3096
+        },
+        "impact_depends": {
+          "acc": 100.0,
+          "n": 45,
+          "loss": 0.1444
+        },
+        "impact_direct": {
+          "acc": 97.78,
+          "n": 45,
+          "loss": 0.1768
+        },
+        "impact_maybe": {
+          "acc": 100.0,
+          "n": 45,
+          "loss": 0.1116
+        },
+        "impact_rename": {
+          "acc": 96.67,
+          "n": 90,
+          "loss": 0.3344
+        },
+        "impact_skip": {
+          "acc": 98.89,
+          "n": 90,
+          "loss": 0.2131
+        },
+        "keep_noul": {
+          "acc": 83.72,
+          "n": 86,
+          "loss": 0.2768
+        },
+        "rank": {
+          "acc": 98.62,
+          "n": 145,
+          "loss": 0.9409
+        },
+        "replay_general": {
+          "acc": 90.98,
+          "n": 244,
+          "loss": 0.091,
+          "kl": 0.0167
+        },
+        "sufficient_hotpot": {
+          "acc": 85.6,
+          "n": 257,
+          "loss": 0.5906
+        },
+        "sufficient_squad2": {
+          "acc": 90.24,
+          "n": 164,
+          "loss": 0.5524
+        },
+        "sufficient_synth": {
+          "acc": 98.25,
+          "n": 57,
+          "loss": 0.3734
+        }
+      }
+    }
+  },
+  {
+    "step": 300,
+    "epoch": 1.215,
+    "metrics": {
+      "overall_acc": 92.78,
+      "ece": 5.53,
+      "brier": 0.1421,
+      "impact_catch_recall": 98.22,
+      "impact_skip_specificity": 98.89,
+      "impact_counts": {
+        "tp": 221,
+        "fn": 4,
+        "tn": 89,
+        "fp": 1
+      },
+      "tasks": {
+        "consolidation_nli": {
+          "acc": 97.45,
+          "n": 235,
+          "loss": 0.1534
+        },
+        "consolidation_triage": {
+          "acc": 92.15,
+          "n": 446,
+          "loss": 0.2984
+        },
+        "depth": {
+          "acc": 96.51,
+          "n": 86,
+          "loss": 0.2994
+        },
+        "impact_depends": {
+          "acc": 100.0,
+          "n": 45,
+          "loss": 0.1428
+        },
+        "impact_direct": {
+          "acc": 97.78,
+          "n": 45,
+          "loss": 0.2078
+        },
+        "impact_maybe": {
+          "acc": 100.0,
+          "n": 45,
+          "loss": 0.1108
+        },
+        "impact_rename": {
+          "acc": 96.67,
+          "n": 90,
+          "loss": 0.3432
+        },
+        "impact_skip": {
+          "acc": 98.89,
+          "n": 90,
+          "loss": 0.2241
+        },
+        "keep_noul": {
+          "acc": 84.88,
+          "n": 86,
+          "loss": 0.2824
+        },
+        "rank": {
+          "acc": 97.24,
+          "n": 145,
+          "loss": 0.9383
+        },
+        "replay_general": {
+          "acc": 90.16,
+          "n": 244,
+          "loss": 0.0897,
+          "kl": 0.0165
+        },
+        "sufficient_hotpot": {
+          "acc": 84.82,
+          "n": 257,
+          "loss": 0.6274
+        },
+        "sufficient_squad2": {
+          "acc": 89.63,
+          "n": 164,
+          "loss": 0.6398
+        },
+        "sufficient_synth": {
+          "acc": 98.25,
+          "n": 57,
+          "loss": 0.3747
+        }
+      }
+    }
+  },
+  {
+    "step": 450,
+    "epoch": 1.822,
+    "metrics": {
+      "overall_acc": 93.46,
+      "ece": 4.81,
+      "brier": 0.1371,
+      "impact_catch_recall": 98.67,
+      "impact_skip_specificity": 98.89,
+      "impact_counts": {
+        "tp": 222,
+        "fn": 3,
+        "tn": 89,
+        "fp": 1
+      },
+      "tasks": {
+        "consolidation_nli": {
+          "acc": 98.3,
+          "n": 235,
+          "loss": 0.1436
+        },
+        "consolidation_triage": {
+          "acc": 92.6,
+          "n": 446,
+          "loss": 0.2971
+        },
+        "depth": {
+          "acc": 96.51,
+          "n": 86,
+          "loss": 0.2882
+        },
+        "impact_depends": {
+          "acc": 100.0,
+          "n": 45,
+          "loss": 0.1427
+        },
+        "impact_direct": {
+          "acc": 97.78,
+          "n": 45,
+          "loss": 0.1507
+        },
+        "impact_maybe": {
+          "acc": 100.0,
+          "n": 45,
+          "loss": 0.1066
+        },
+        "impact_rename": {
+          "acc": 97.78,
+          "n": 90,
+          "loss": 0.3064
+        },
+        "impact_skip": {
+          "acc": 98.89,
+          "n": 90,
+          "loss": 0.2311
+        },
+        "keep_noul": {
+          "acc": 88.37,
+          "n": 86,
+          "loss": 0.2612
+        },
+        "rank": {
+          "acc": 97.93,
+          "n": 145,
+          "loss": 0.9265
+        },
+        "replay_general": {
+          "acc": 91.39,
+          "n": 244,
+          "loss": 0.089,
+          "kl": 0.0154
+        },
+        "sufficient_hotpot": {
+          "acc": 84.82,
+          "n": 257,
+          "loss": 0.6605
+        },
+        "sufficient_squad2": {
+          "acc": 90.85,
+          "n": 164,
+          "loss": 0.6385
+        },
+        "sufficient_synth": {
+          "acc": 98.25,
+          "n": 57,
+          "loss": 0.3716
+        }
+      }
+    }
+  },
+  {
+    "step": 494,
+    "epoch": 2.0,
+    "metrics": {
+      "overall_acc": 93.42,
+      "ece": 4.96,
+      "brier": 0.1366,
+      "impact_catch_recall": 98.67,
+      "impact_skip_specificity": 98.89,
+      "impact_counts": {
+        "tp": 222,
+        "fn": 3,
+        "tn": 89,
+        "fp": 1
+      },
+      "tasks": {
+        "consolidation_nli": {
+          "acc": 98.3,
+          "n": 235,
+          "loss": 0.1438
+        },
+        "consolidation_triage": {
+          "acc": 92.6,
+          "n": 446,
+          "loss": 0.2949
+        },
+        "depth": {
+          "acc": 96.51,
+          "n": 86,
+          "loss": 0.2878
+        },
+        "impact_depends": {
+          "acc": 100.0,
+          "n": 45,
+          "loss": 0.1427
+        },
+        "impact_direct": {
+          "acc": 97.78,
+          "n": 45,
+          "loss": 0.1555
+        },
+        "impact_maybe": {
+          "acc": 100.0,
+          "n": 45,
+          "loss": 0.1066
+        },
+        "impact_rename": {
+          "acc": 97.78,
+          "n": 90,
+          "loss": 0.3055
+        },
+        "impact_skip": {
+          "acc": 98.89,
+          "n": 90,
+          "loss": 0.2302
+        },
+        "keep_noul": {
+          "acc": 88.37,
+          "n": 86,
+          "loss": 0.2628
+        },
+        "rank": {
+          "acc": 98.62,
+          "n": 145,
+          "loss": 0.9243
+        },
+        "replay_general": {
+          "acc": 90.98,
+          "n": 244,
+          "loss": 0.0889,
+          "kl": 0.0152
+        },
+        "sufficient_hotpot": {
+          "acc": 84.44,
+          "n": 257,
+          "loss": 0.6562
+        },
+        "sufficient_squad2": {
+          "acc": 90.85,
+          "n": 164,
+          "loss": 0.6348
+        },
+        "sufficient_synth": {
+          "acc": 98.25,
+          "n": 57,
+          "loss": 0.3701
+        }
+      }
+    }
+  }
+]
