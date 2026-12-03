@@ -9,4 +9,5 @@ runs/
 *.bin
 .DS_Store
 glide-lora/HF_README.md
+glide-lora/HF_README_v2.md
 harrier-lora/HF_README.md

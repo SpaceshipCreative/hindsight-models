@@ -19,6 +19,7 @@ def main() -> None:
     p.add_argument("--adapter-dir", required=True)
     p.add_argument("--output-dir", required=True)
     p.add_argument("--device", default="cuda:0")
+    p.add_argument("--temperature", type=float, default=None, help="Optional calibrated temperature to write into decision_config.json")
     args = p.parse_args()
 
     base_dir = Path(args.base_model_dir).resolve()
@@ -133,6 +134,16 @@ def main() -> None:
             if dst.exists():
                 shutil.rmtree(dst)
             shutil.copytree(src, dst)
+
+    if args.temperature is not None:
+        dcfg_path = out_dir / "decision_config.json"
+        if dcfg_path.exists():
+            dcfg = json.loads(dcfg_path.read_text(encoding="utf-8"))
+            dcfg["temperature"] = round(float(args.temperature), 4)
+            dcfg_path.write_text(json.dumps(dcfg, indent=1) + "\n", encoding="utf-8")
+            print(f"[merge] Updated decision_config.json temperature -> {dcfg['temperature']}", flush=True)
+            glide_obj.temperature = float(dcfg["temperature"])
+            ref_results = [glide_obj.decide(state=s, questions=q) for s, q in test_cases]
 
     # Free memory and reload cleanly via stock Glide.from_pretrained(out_dir) to verify drop-in serving
     del glide_obj, merged_backbone, state_dict

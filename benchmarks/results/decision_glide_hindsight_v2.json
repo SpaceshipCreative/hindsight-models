@@ -1,0 +1,37 @@
+{
+  "model": "SpaceshipCreative/GLiDE-2B-hindsight-v2",
+  "locomo": 96.5,
+  "longmemeval": 97.5,
+  "wikipedia_revisions": 99.5,
+  "refreshes_skipped": 98.9,
+  "new_facts_caught": 99.5,
+  "dialogue_nli": 94.8,
+  "reflect_squad_hotpot": 87.0,
+  "decision_index_probe": {
+    "mean_skill": 68.3,
+    "tasks": {
+      "ANLI_test_r2": {
+        "raw": 51.5,
+        "skill": 27.3
+      },
+      "WinoGrande_val": {
+        "raw": 77.0,
+        "skill": 54.0
+      },
+      "HellaSwag_val": {
+        "raw": 90.0,
+        "skill": 86.7
+      },
+      "BoolQ_val": {
+        "raw": 88.5,
+        "skill": 77.0
+      },
+      "SciQ_test": {
+        "raw": 97.5,
+        "skill": 96.7
+      }
+    }
+  },
+  "overall_mean_with_di_probe": 92.8,
+  "hindsight_7col_mean": 96.2
+}

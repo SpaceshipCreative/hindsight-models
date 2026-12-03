@@ -1,0 +1,59 @@
+{
+  "model": "SpaceshipCreative/harrier-oss-v1-0.6b-hindsight-v1",
+  "mode": "unprefixed",
+  "longembed_long_docs_detail": {
+    "LEMBNarrativeQARetrieval": 44.86,
+    "LEMBQMSumRetrieval": 45.14,
+    "LEMBSummScreenFDRetrieval": 97.31,
+    "LEMBWikimQARetrieval": 83.64
+  },
+  "longembed_long_docs": 67.7,
+  "beam_100k_chunks": {
+    "questions": 355,
+    "recall_at_10": 76.9,
+    "recall_at_1": 26.5
+  },
+  "beam_1m_chunks": {
+    "questions": 625,
+    "recall_at_10": 64.3,
+    "recall_at_1": 18.7
+  },
+  "beam_1m_turns": {
+    "questions": 625,
+    "recall_at_10": 63.7,
+    "recall_at_1": 19.2
+  },
+  "lmeb": {
+    "overall_ndcg10": 44.9,
+    "n_families": 22,
+    "families": {
+      "Dialogue/ConvoMem": 36.78,
+      "Dialogue/LoCoMo": 40.34,
+      "Dialogue/LongMemEval": 11.28,
+      "Dialogue/MemBench": 11.53,
+      "Dialogue/REALTALK": 33.28,
+      "Dialogue/TMD": 21.6,
+      "Episodic/EPBench": 91.0,
+      "Episodic/KnowMeBench": 45.34,
+      "Procedural/DeepPlanning": 25.73,
+      "Procedural/Gorilla": 38.07,
+      "Procedural/MemGovern": 82.81,
+      "Procedural/Proced_mem_bench": 52.41,
+      "Procedural/ReMe": 61.78,
+      "Procedural/ToolBench": 59.34,
+      "Semantic/Covid-QA": 57.92,
+      "Semantic/ESG-Reports": 34.27,
+      "Semantic/LooGLE": 55.61,
+      "Semantic/MLDR": 77.89,
+      "Semantic/NovelQA": 25.35,
+      "Semantic/PeerQA": 26.32,
+      "Semantic/QASPER": 24.97,
+      "Semantic/SciFact": 73.45
+    }
+  },
+  "longembed_needle_passkey_detail": {
+    "LEMBNeedleRetrieval": 74.5,
+    "LEMBPasskeyRetrieval": 84.75
+  },
+  "longembed_needle_passkey": 79.6
+}

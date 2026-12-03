@@ -113,12 +113,40 @@ KEEP_INSTRUCTIONS = (
     "Showing this memory to someone answering the question would help them, rather than distract them."
 )
 
+COMPARE_INSTRUCTIONS = (
+    "Compared with the other candidates, does candidate `candidates.{key}` hold what the question asks for?"
+)
+COMPARE_CRITERIA: dict[str, str] = {
+    "true": "Yes: it holds facts, figures or passages the question asks for.",
+    "false": (
+        "No: it is off-topic, only loosely related, or only names the topic (a title, a contents list) "
+        "without the facts asked for."
+    ),
+}
+
 
 def make_keep_noul(query: str, memory: str) -> tuple[dict[str, Any], dict[str, Any]]:
     state = {"query": query, "memory": memory}
     question = {
         "type": "noul",
         "instructions": KEEP_INSTRUCTIONS,
+    }
+    return state, question
+
+
+def make_compare_noul(
+    query: str,
+    candidates: list[str],
+    key: str = "c0",
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    state = {
+        "query": query,
+        "candidates": {f"c{i}": text for i, text in enumerate(candidates)},
+    }
+    question = {
+        "type": "noul",
+        "instructions": COMPARE_INSTRUCTIONS.format(key=key),
+        "criteria": dict(COMPARE_CRITERIA),
     }
     return state, question
 

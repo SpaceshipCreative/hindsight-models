@@ -1,0 +1,45 @@
+{
+  "model": "SpaceshipCreative/harrier-oss-v1-0.6b-hindsight-v1",
+  "mode": "unprefixed",
+  "nanobeir": 63.1,
+  "nanobeir_detail": {
+    "NanoArguAnaRetrieval": 63.42,
+    "NanoClimateFeverRetrieval": 38.86,
+    "NanoDBPediaRetrieval": 62.42,
+    "NanoFEVERRetrieval": 92.89,
+    "NanoFiQA2018Retrieval": 55.01,
+    "NanoHotpotQARetrieval": 86.02,
+    "NanoMSMARCORetrieval": 62.93,
+    "NanoNFCorpusRetrieval": 33.73,
+    "NanoNQRetrieval": 63.85,
+    "NanoQuoraRetrieval": 93.61,
+    "NanoSCIDOCSRetrieval": 47.7,
+    "NanoSciFactRetrieval": 78.18,
+    "NanoTouche2020Retrieval": 41.79
+  },
+  "belebele_pt": 94.6,
+  "belebele_zh_hant": 95.0,
+  "miracl": 54.2,
+  "miracl_detail": {
+    "de": 50.88,
+    "en": 51.17,
+    "es": 51.86,
+    "fr": 50.57,
+    "ja": 61.62,
+    "ko": 59.21,
+    "zh": 53.76
+  },
+  "mteb_eng_v2_retrieval_detail": {
+    "ArguAna": 59.3,
+    "CQADupstackGamingRetrieval": 60.88,
+    "CQADupstackUnixRetrieval": 46.39,
+    "ClimateFEVERHardNegatives": 30.05,
+    "FEVERHardNegatives": 85.64,
+    "FiQA2018": 42.97,
+    "HotpotQAHardNegatives": 70.49,
+    "SCIDOCS": 8.14,
+    "TRECCOVID": 66.79,
+    "Touche2020Retrieval.v3": 49.75
+  },
+  "mteb_eng_v2_retrieval": 52.0
+}

@@ -157,6 +157,8 @@ def compute_sample_loss(
     label_smoothing: float = 0.02,
     ordinal_alpha: float = 0.20,
     impact_gate_weight: float = 0.25,
+    impact_fn_weight: float = 1.0,
+    impact_margin_weight: float = 0.0,
 ) -> torch.Tensor:
     n_opts = item["n_opts"]
     logits = logits_full[:n_opts].float() / temperature
@@ -204,8 +206,14 @@ def compute_sample_loss(
         p_no = probs[item["no_idx"]].clamp(1e-6, 1.0 - 1e-6)
         p_keep = (1.0 - p_no).clamp(1e-6, 1.0 - 1e-6)
         y_keep = 0.0 if item["label"] == item["no_idx"] else 1.0
-        gate_bce = -(y_keep * torch.log(p_keep) + (1.0 - y_keep) * torch.log(p_no))
+        gate_bce = -(impact_fn_weight * y_keep * torch.log(p_keep) + (1.0 - y_keep) * torch.log(p_no))
         loss = loss + impact_gate_weight * gate_bce
+        # Direct argmax alignment: for positive impact cases, best keep option must beat "no" by margin
+        if impact_margin_weight > 0 and y_keep > 0.5:
+            keep_mask = torch.arange(n_opts, device=logits.device) != item["no_idx"]
+            best_keep_logit = logits[keep_mask].max()
+            margin_loss = F.softplus(0.5 - (best_keep_logit - logits[item["no_idx"]]))
+            loss = loss + impact_margin_weight * margin_loss
 
     return loss * item["weight"]
 
@@ -380,6 +388,10 @@ def main() -> None:
     p.add_argument("--eval-every-steps", type=int, default=100)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--skip-baseline-eval", action="store_true")
+    p.add_argument("--label-smoothing", type=float, default=0.02)
+    p.add_argument("--impact-gate-weight", type=float, default=0.25)
+    p.add_argument("--impact-fn-weight", type=float, default=1.0)
+    p.add_argument("--impact-margin-weight", type=float, default=0.0)
     args = p.parse_args()
 
     rank, world_size, local_rank = setup_distributed()
@@ -518,7 +530,18 @@ def main() -> None:
             with sync_ctx:
                 with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                     out = model_for_train(x, m)
-                    losses = [compute_sample_loss(out[k], item, temperature=temperature) for k, item in enumerate(batch)]
+                    losses = [
+                        compute_sample_loss(
+                            out[k],
+                            item,
+                            temperature=temperature,
+                            label_smoothing=args.label_smoothing,
+                            impact_gate_weight=args.impact_gate_weight,
+                            impact_fn_weight=args.impact_fn_weight,
+                            impact_margin_weight=args.impact_margin_weight,
+                        )
+                        for k, item in enumerate(batch)
+                    ]
                     batch_loss = torch.stack(losses).mean()
                     scaled_loss = batch_loss / args.grad_accum
                 scaled_loss.backward()

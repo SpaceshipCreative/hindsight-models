@@ -17,7 +17,7 @@ services:
       - "127.0.0.1:8001:8001"
       - "${BIND_HOST:-127.0.0.1}:8001:8001"
     volumes:
-      - ${MODELS_DIR:-/opt/models}/${GLIDE_MODEL_DIR:-fastino/GLiDE-2B-hindsight-v1}:/model:ro
+      - ${MODELS_DIR:-/opt/models}/${GLIDE_MODEL_DIR:-fastino/GLiDE-2B-hindsight-v2}:/model:ro
     environment:
       - GLIDE_MODEL=/model
       - GLIDE_MODEL_NAME=glide-2b
