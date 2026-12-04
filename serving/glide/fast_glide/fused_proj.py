@@ -20,7 +20,7 @@ import triton
 import triton.language as tl
 from triton.language.extra.cuda import libdevice
 
-from .gdn_conv import fused_btd_conv1d_silu_split_qkv
+from .gdn_conv import fused_btd_conv1d_silu_split_qkv, fused_varlen_conv1d_silu_split_qkv
 from .full_attn import fused_partial_rope_inplace, fused_strided_sigmoid_gate
 
 
@@ -164,6 +164,7 @@ def _patch_gdn_projections(backbone: nn.Module, block_t: int, block_d: int, num_
         apply_mask_to_padding_states,
         torch_chunk_gated_delta_rule,
     )
+    from fla.ops.gated_delta_rule import chunk_gated_delta_rule as fla_chunk_gdr
 
     count = 0
     for layer in getattr(backbone, "layers", []):
@@ -183,6 +184,7 @@ def _patch_gdn_projections(backbone: nn.Module, block_t: int, block_d: int, num_
         gdn._z_dim = gdn.value_dim
         gdn._off_b = gdn._qkv_dim + gdn._z_dim
         gdn._off_a = gdn._off_b + gdn.num_v_heads
+        gdn._backbone_ref = [backbone]  # avoid nn.Module cycle registration
         gdn.register_buffer("_neg_exp_a_log", (-gdn.A_log.detach().float().exp()).contiguous(), persistent=False)
         gdn.register_buffer("_dt_bias_fp32", gdn.dt_bias.detach().float().contiguous(), persistent=False)
 
@@ -198,22 +200,38 @@ def _patch_gdn_projections(backbone: nn.Module, block_t: int, block_d: int, num_
             attention_mask: torch.Tensor | None = None,
             **kwargs,
         ):
-            hidden_states = apply_mask_to_padding_states(hidden_states, attention_mask)
+            varlen_ctx = getattr(self._backbone_ref[0], "_varlen_ctx", None)
+            if varlen_ctx is None:
+                hidden_states = apply_mask_to_padding_states(hidden_states, attention_mask)
             B, T, _ = hidden_states.shape
 
             qkvzba = self.in_proj_qkvzba(hidden_states)
             mixed_qkv = qkvzba[..., : self._qkv_dim]
             z_strided = qkvzba[..., self._qkv_dim : self._off_b]
 
-            query, key, value = fused_btd_conv1d_silu_split_qkv(
-                mixed_qkv,
-                self._conv_w_d4,
-                self.key_dim,
-                self.value_dim,
-                block_t=block_t,
-                block_d=block_d,
-                num_warps=num_warps,
-            )
+            if varlen_ctx is not None:
+                cu_seqlens, max_seqlen = varlen_ctx
+                query, key, value = fused_varlen_conv1d_silu_split_qkv(
+                    mixed_qkv,
+                    self._conv_w_d4,
+                    cu_seqlens,
+                    max_seqlen,
+                    self.key_dim,
+                    self.value_dim,
+                    block_t=block_t,
+                    block_d=block_d,
+                    num_warps=num_warps,
+                )
+            else:
+                query, key, value = fused_btd_conv1d_silu_split_qkv(
+                    mixed_qkv,
+                    self._conv_w_d4,
+                    self.key_dim,
+                    self.value_dim,
+                    block_t=block_t,
+                    block_d=block_d,
+                    num_warps=num_warps,
+                )
             query = query.view(B, T, self.num_k_heads, self.head_k_dim)
             key = key.view(B, T, self.num_k_heads, self.head_k_dim)
             value = value.view(B, T, self.num_v_heads, self.head_v_dim)
@@ -230,18 +248,32 @@ def _patch_gdn_projections(backbone: nn.Module, block_t: int, block_d: int, num_
                 query = query.repeat_interleave(self.num_v_heads // self.num_k_heads, dim=2)
                 key = key.repeat_interleave(self.num_v_heads // self.num_k_heads, dim=2)
 
-            core_attn_out, _ = torch_chunk_gated_delta_rule(
-                query,
-                key,
-                value,
-                g=g,
-                beta=beta,
-                initial_state=None,
-                output_final_state=False,
-                use_qk_l2norm_in_kernel=True,
-                cu_seqlens=kwargs.pop("cu_seq_lens_q", None),
-                **kwargs,
-            )
+            if varlen_ctx is not None:
+                cu_seqlens, _ = varlen_ctx
+                core_attn_out, _ = fla_chunk_gdr(
+                    query,
+                    key,
+                    value,
+                    g=g,
+                    beta=beta,
+                    initial_state=None,
+                    output_final_state=False,
+                    use_qk_l2norm_in_kernel=True,
+                    cu_seqlens=cu_seqlens,
+                )
+            else:
+                core_attn_out, _ = torch_chunk_gated_delta_rule(
+                    query,
+                    key,
+                    value,
+                    g=g,
+                    beta=beta,
+                    initial_state=None,
+                    output_final_state=False,
+                    use_qk_l2norm_in_kernel=True,
+                    cu_seqlens=kwargs.pop("cu_seq_lens_q", None),
+                    **kwargs,
+                )
 
             core_attn_out = core_attn_out.reshape(-1, self.head_v_dim)
             core_attn_out = self.norm(
@@ -280,6 +312,7 @@ def _patch_full_attn_qkv(backbone: nn.Module) -> int:
         attn._q_dim = q_dim
         attn._k_dim = k_dim
         attn._v_dim = v_dim
+        attn._backbone_ref = [backbone]
         del attn.q_proj
         del attn.k_proj
         del attn.v_proj
@@ -316,17 +349,38 @@ def _patch_full_attn_qkv(backbone: nn.Module) -> int:
                 qt, kt = apply_rotary_pos_emb(q.transpose(1, 2), k.transpose(1, 2), cos, sin)
                 q, k = qt.transpose(1, 2), kt.transpose(1, 2)
 
-            attn_out = F.scaled_dot_product_attention(
-                q.transpose(1, 2),
-                k.transpose(1, 2),
-                v.transpose(1, 2),
-                attn_mask=attention_mask,
-                dropout_p=0.0,
-                is_causal=False,
-                scale=self.scaling,
-                enable_gqa=(H != Hkv),
-            )
-            gated = fused_strided_sigmoid_gate(attn_out.transpose(1, 2), gate)
+            varlen_ctx = getattr(self._backbone_ref[0], "_varlen_ctx", None)
+            if varlen_ctx is not None:
+                cu_seqlens, max_seqlen = varlen_ctx
+                # aten._flash_attention_forward operates natively on [total, H, D] with GQA!
+                v_var = v[0] if v[0].stride(-1) == 1 else v[0].contiguous()
+                attn_bthd, *_ = torch.ops.aten._flash_attention_forward(
+                    q[0],
+                    k[0],
+                    v_var,
+                    cu_seqlens,
+                    cu_seqlens,
+                    max_seqlen,
+                    max_seqlen,
+                    0.0,
+                    False,
+                    False,
+                    scale=self.scaling,
+                )
+                attn_bthd = attn_bthd.unsqueeze(0)
+            else:
+                attn_out = F.scaled_dot_product_attention(
+                    q.transpose(1, 2),
+                    k.transpose(1, 2),
+                    v.transpose(1, 2),
+                    attn_mask=attention_mask,
+                    dropout_p=0.0,
+                    is_causal=False,
+                    scale=self.scaling,
+                    enable_gqa=(H != Hkv),
+                )
+                attn_bthd = attn_out.transpose(1, 2)
+            gated = fused_strided_sigmoid_gate(attn_bthd, gate)
             return self.o_proj(gated), None
 
         attn.forward = types.MethodType(_fast_full_attn_qkv_forward, attn)
