@@ -6,6 +6,7 @@ from typing import Any
 import torch
 
 from .norms import patch_norms
+from .gdn_conv import patch_gdn_conv
 
 
 @dataclass
@@ -13,10 +14,14 @@ class FastGlideConfig:
     arch: str = "ampere"  # "ampere" (sm_86) or "blackwell" (sm_120)
     fuse_norms: bool = True
     fuse_residual_add: bool = True
+    fuse_gdn_conv: bool = True
     # Architecture-tuned Triton launch parameters
     rmsnorm_num_warps: int = 8
     gated_block_m: int = 8
     gated_num_warps: int = 4
+    conv_block_t: int = 32
+    conv_block_d: int = 128
+    conv_num_warps: int = 4
 
 
 def auto_config(device: torch.device | str | None = None) -> FastGlideConfig:
@@ -28,12 +33,18 @@ def auto_config(device: torch.device | str | None = None) -> FastGlideConfig:
                 rmsnorm_num_warps=8,
                 gated_block_m=4,  # 188 SMs benefit from finer grid granularity
                 gated_num_warps=4,
+                conv_block_t=32,
+                conv_block_d=64,  # finer D-tiling across 188 SMs
+                conv_num_warps=4,
             )
     return FastGlideConfig(
         arch="ampere",
         rmsnorm_num_warps=8,
         gated_block_m=8,
         gated_num_warps=4,
+        conv_block_t=32,
+        conv_block_d=128,
+        conv_num_warps=4,
     )
 
 
@@ -50,6 +61,13 @@ def apply_fast_glide(target: Any, config: FastGlideConfig | None = None) -> dict
             gated_block_m=cfg.gated_block_m,
             gated_num_warps=cfg.gated_num_warps,
             fuse_residual_add=cfg.fuse_residual_add,
+        )
+    if cfg.fuse_gdn_conv:
+        report["gdn_conv"] = patch_gdn_conv(
+            backbone,
+            block_t=cfg.conv_block_t,
+            block_d=cfg.conv_block_d,
+            num_warps=cfg.conv_num_warps,
         )
     return report
 
