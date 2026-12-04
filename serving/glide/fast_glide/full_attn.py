@@ -19,6 +19,126 @@ from triton.language.extra.cuda import libdevice
 
 
 @triton.jit
+def _fused_qk_rmsnorm_partial_rope_kernel(
+    Q_in_ptr,
+    K_in_ptr,
+    WQ_ptr,
+    WK_ptr,
+    COS_ptr,
+    SIN_ptr,
+    Q_out_ptr,
+    K_out_ptr,
+    T,
+    Hq: tl.constexpr,
+    Hkv: tl.constexpr,
+    D: tl.constexpr,
+    HALF_ROT: tl.constexpr,
+    eps,
+    stride_qib,
+    stride_qit,
+    stride_qih,
+    stride_kib,
+    stride_kit,
+    stride_kih,
+    stride_cb,
+    stride_ct,
+    BLOCK_D: tl.constexpr,
+    BLOCK_HALF: tl.constexpr,
+):
+    """Fused strided 4D Q/K RMSNorm + partial RoPE [0:2*HALF_ROT] in a single kernel.
+    Produces bit-exact identical output to separate q_norm/k_norm + fused_partial_rope_inplace
+    while eliminating 2 kernel launches and all redundant [0:64] DRAM traffic per full-attn layer."""
+    pid_bt = tl.program_id(0)
+    pid_h = tl.program_id(1)
+
+    b = pid_bt // T
+    t = pid_bt % T
+
+    offs_d = tl.arange(0, BLOCK_D)
+    mask_d = offs_d < D
+    offs_r = tl.arange(0, BLOCK_HALF)
+    mask_r = offs_r < HALF_ROT
+    rot_dim = 2 * HALF_ROT
+
+    c_base = b * stride_cb + t * stride_ct
+    c1 = tl.load(COS_ptr + c_base + offs_r, mask=mask_r, other=0.0).to(tl.float32)
+    c2 = tl.load(COS_ptr + c_base + HALF_ROT + offs_r, mask=mask_r, other=0.0).to(tl.float32)
+    s1 = tl.load(SIN_ptr + c_base + offs_r, mask=mask_r, other=0.0).to(tl.float32)
+    s2 = tl.load(SIN_ptr + c_base + HALF_ROT + offs_r, mask=mask_r, other=0.0).to(tl.float32)
+
+    if pid_h < Hq:
+        in_base = Q_in_ptr + b * stride_qib + t * stride_qit + pid_h * stride_qih
+        out_base = Q_out_ptr + (pid_bt * Hq + pid_h) * D
+        w_ptr = WQ_ptr
+    else:
+        kh = pid_h - Hq
+        in_base = K_in_ptr + b * stride_kib + t * stride_kit + kh * stride_kih
+        out_base = K_out_ptr + (pid_bt * Hkv + kh) * D
+        w_ptr = WK_ptr
+
+    # Exact D-wide FP32 RMSNorm reduction matching _qwen35_rmsnorm_strided4d_fwd_kernel
+    x = tl.load(in_base + offs_d, mask=mask_d, other=0.0).to(tl.float32)
+    w = tl.load(w_ptr + offs_d, mask=mask_d, other=0.0)
+    var = tl.sum(x * x, axis=0) / D
+    rstd = libdevice.rsqrt(var + eps)
+    normed = (x * rstd * w).to(tl.bfloat16, fp_downcast_rounding="rtne")
+
+    # Store unrotated tail [rot_dim : D] once
+    tail_mask = mask_d & (offs_d >= rot_dim)
+    tl.store(out_base + offs_d, normed, mask=tail_mask)
+
+    # Apply exact BF16 RTNE partial RoPE on [0 : rot_dim] using L1-hot input & weights + exact rstd
+    x1 = tl.load(in_base + offs_r, mask=mask_r, other=0.0).to(tl.float32)
+    x2 = tl.load(in_base + HALF_ROT + offs_r, mask=mask_r, other=0.0).to(tl.float32)
+    w1 = tl.load(w_ptr + offs_r, mask=mask_r, other=0.0)
+    w2 = tl.load(w_ptr + HALF_ROT + offs_r, mask=mask_r, other=0.0)
+    v1 = (x1 * rstd * w1).to(tl.bfloat16, fp_downcast_rounding="rtne").to(tl.float32)
+    v2 = (x2 * rstd * w2).to(tl.bfloat16, fp_downcast_rounding="rtne").to(tl.float32)
+
+    p1a = (v1 * c1).to(tl.bfloat16, fp_downcast_rounding="rtne").to(tl.float32)
+    p1b = ((-v2) * s1).to(tl.bfloat16, fp_downcast_rounding="rtne").to(tl.float32)
+    out1 = (p1a + p1b).to(tl.bfloat16, fp_downcast_rounding="rtne")
+
+    p2a = (v2 * c2).to(tl.bfloat16, fp_downcast_rounding="rtne").to(tl.float32)
+    p2b = (v1 * s2).to(tl.bfloat16, fp_downcast_rounding="rtne").to(tl.float32)
+    out2 = (p2a + p2b).to(tl.bfloat16, fp_downcast_rounding="rtne")
+
+    tl.store(out_base + offs_r, out1, mask=mask_r)
+    tl.store(out_base + HALF_ROT + offs_r, out2, mask=mask_r)
+
+
+def fused_qk_rmsnorm_partial_rope(
+    q_raw: torch.Tensor,
+    k_raw: torch.Tensor,
+    wq_fp32: torch.Tensor,
+    wk_fp32: torch.Tensor,
+    cos: torch.Tensor,
+    sin: torch.Tensor,
+    eps: float,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Fuses strided 4D Q/K RMSNorm + partial RoPE [0:rot_dim] -> contiguous Q [B,T,Hq,D], K [B,T,Hkv,D]."""
+    B, T, Hq, D = q_raw.shape
+    Hkv = k_raw.shape[2]
+    rot_dim = cos.shape[-1]
+    half = rot_dim // 2
+    q_out = torch.empty((B, T, Hq, D), device=q_raw.device, dtype=q_raw.dtype)
+    k_out = torch.empty((B, T, Hkv, D), device=k_raw.device, dtype=k_raw.dtype)
+    grid = (B * T, Hq + Hkv)
+    _fused_qk_rmsnorm_partial_rope_kernel[grid](
+        q_raw, k_raw, wq_fp32, wk_fp32, cos, sin, q_out, k_out,
+        T,
+        Hq=Hq, Hkv=Hkv, D=D, HALF_ROT=half, eps=eps,
+        stride_qib=q_raw.stride(0), stride_qit=q_raw.stride(1), stride_qih=q_raw.stride(2),
+        stride_kib=k_raw.stride(0), stride_kit=k_raw.stride(1), stride_kih=k_raw.stride(2),
+        stride_cb=cos.stride(0), stride_ct=cos.stride(1),
+        BLOCK_D=triton.next_power_of_2(D),
+        BLOCK_HALF=triton.next_power_of_2(half),
+        num_warps=4,
+    )
+    return q_out, k_out
+
+
+@triton.jit
 def _partial_rope_inplace_kernel(
     Q_ptr,
     K_ptr,
@@ -185,19 +305,31 @@ def _make_fast_full_attn_forward():
         q_raw = qg[..., :D]
         gate = qg[..., D:]
 
-        # q_norm & k_norm accept strided 4D directly -> contiguous [B, T, H/Hkv, D]
-        q = self.q_norm(q_raw)
-        k = self.k_norm(self.k_proj(hidden_states).view(B, T, Hkv, D))
+        k_raw = self.k_proj(hidden_states).view(B, T, Hkv, D)
         v = self.v_proj(hidden_states).view(B, T, Hkv, D)
 
         cos, sin = position_embeddings
-        # Handle mrope [3, B, T, rot] or standard [B, T, rot]
-        if cos.ndim == 3 and cos.shape[0] == B and cos.shape[1] == T:
-            fused_partial_rope_inplace(q, k, cos, sin)
+        if (
+            cos.ndim == 3
+            and cos.shape[0] == B
+            and cos.shape[1] == T
+            and hasattr(self.q_norm, "w_folded_fp32")
+            and hasattr(self.k_norm, "w_folded_fp32")
+            and q_raw.stride(-1) == 1
+            and k_raw.stride(-1) == 1
+        ):
+            q, k = fused_qk_rmsnorm_partial_rope(
+                q_raw, k_raw, self.q_norm.w_folded_fp32, self.k_norm.w_folded_fp32, cos, sin, self.q_norm.eps
+            )
         else:
-            from transformers.models.qwen3_5.modeling_qwen3_5 import apply_rotary_pos_emb
-            qt, kt = apply_rotary_pos_emb(q.transpose(1, 2), k.transpose(1, 2), cos, sin)
-            q, k = qt.transpose(1, 2), kt.transpose(1, 2)
+            q = self.q_norm(q_raw)
+            k = self.k_norm(k_raw)
+            if cos.ndim == 3 and cos.shape[0] == B and cos.shape[1] == T:
+                fused_partial_rope_inplace(q, k, cos, sin)
+            else:
+                from transformers.models.qwen3_5.modeling_qwen3_5 import apply_rotary_pos_emb
+                qt, kt = apply_rotary_pos_emb(q.transpose(1, 2), k.transpose(1, 2), cos, sin)
+                q, k = qt.transpose(1, 2), kt.transpose(1, 2)
 
         # Transpose views [B, H, T, D] (zero-copy; FLASH_ATTENTION accepts non-contiguous B,H,T,D!)
         q_sdpa = q.transpose(1, 2)
