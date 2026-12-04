@@ -40,6 +40,10 @@ class CUDAGraphRunner:
         B, T = input_ids.shape
         mask = {"full_attention": None, "linear_attention": None}
         pos = torch.arange(T, device=input_ids.device, dtype=torch.long)[None, :].expand(B, T)
+        if hasattr(self.net.backbone, "forward_last_tokens"):
+            return self.net.readout(
+                self.net.backbone.forward_last_tokens(input_ids=input_ids, attention_mask=mask, position_ids=pos)
+            )
         h = self.net.backbone(input_ids=input_ids, attention_mask=mask, position_ids=pos, use_cache=False).last_hidden_state
         return self.net.readout(h[:, -1])
 
