@@ -457,6 +457,183 @@ def _make_fused_backbone_forward():
     return _fused_backbone_forward
 
 
+def _run_last_full_attn_pruned(
+    layer: torch.nn.Module,
+    backbone: torch.nn.Module,
+    normed: torch.Tensor,
+    residual: torch.Tensor,
+    position_embeddings: tuple[torch.Tensor, torch.Tensor],
+    mask_full: torch.Tensor | None,
+    last_idx: torch.Tensor | None,
+) -> torch.Tensor:
+    """Mathematically exact last-token-only execution of final full_attention layer + MLP + final_norm.
+    Because GLiDE readout only consumes each sequence's final token, Layer 23's Q/gate projection,
+    attention queries (T_q=1), o_proj, post_attention_layernorm, entire 6144-dim MLP, and final_norm
+    only need to execute on the B final tokens (1024x fewer FLOPs on Layer 23 post-KV!)."""
+    import torch.nn.functional as F
+    from .full_attn import fused_single_rmsnorm_partial_rope, fused_strided_sigmoid_gate
+
+    attn = layer.self_attn
+    B, T, _ = normed.shape
+    H = attn.config.num_attention_heads
+    Hkv = attn.config.num_key_value_heads
+    D = attn.head_dim
+    cos, sin = position_embeddings
+    varlen_ctx = getattr(backbone, "_varlen_ctx", None)
+
+    if varlen_ctx is not None:
+        cu_seqlens, max_seqlen = varlen_ctx[0], varlen_ctx[1]
+        if last_idx is None:
+            last_idx = cu_seqlens[1:].to(torch.long) - 1
+        n_seqs = int(last_idx.shape[0])
+        normed_last = normed.index_select(1, last_idx)       # [1, n_seqs, 2048]
+        residual_last = residual.index_select(1, last_idx)   # [1, n_seqs, 2048]
+        cos_last = cos.index_select(1, last_idx)
+        sin_last = sin.index_select(1, last_idx)
+        q_b, q_t = 1, n_seqs
+    else:
+        normed_last = normed[:, -1:, :].contiguous()         # [B, 1, 2048]
+        residual_last = residual[:, -1:, :].contiguous()     # [B, 1, 2048]
+        cos_last = cos[:, -1:, :]
+        sin_last = sin[:, -1:, :]
+        q_b, q_t = B, 1
+
+    # Zero-copy views of fused qkv_proj weight: w_q [4096, 2048] on B tokens, w_kv [1024, 2048] on B*T tokens!
+    if hasattr(attn, "qkv_proj"):
+        w = attn.qkv_proj.weight
+        w_q = w[: attn._q_dim]
+        w_kv = w[attn._q_dim :]
+        qg = F.linear(normed_last, w_q).view(q_b, q_t, H, 2 * D)
+        kv = F.linear(normed, w_kv)
+        k_raw = kv[..., : attn._k_dim].view(B, T, Hkv, D)
+        v = kv[..., attn._k_dim :].view(B, T, Hkv, D)
+    else:
+        qg = attn.q_proj(normed_last).view(q_b, q_t, H, 2 * D)
+        k_raw = attn.k_proj(normed).view(B, T, Hkv, D)
+        v = attn.v_proj(normed).view(B, T, Hkv, D)
+
+    q_raw = qg[..., :D]
+    gate = qg[..., D:]
+
+    q = fused_single_rmsnorm_partial_rope(q_raw, attn.q_norm.w_folded_fp32, cos_last, sin_last, attn.q_norm.eps)
+    k = fused_single_rmsnorm_partial_rope(k_raw, attn.k_norm.w_folded_fp32, cos, sin, attn.k_norm.eps)
+
+    if varlen_ctx is not None:
+        cu_q = torch.arange(n_seqs + 1, dtype=torch.int32, device=normed.device)
+        v_var = v[0] if v[0].stride(-1) == 1 else v[0].contiguous()
+        attn_bthd, *_ = torch.ops.aten._flash_attention_forward(
+            q[0], k[0], v_var,
+            cu_q, cu_seqlens,
+            1, max_seqlen,
+            0.0, False, False,
+            scale=attn.scaling,
+        )
+        attn_bthd = attn_bthd.unsqueeze(0)  # [1, n_seqs, H, D]
+    else:
+        attn_out = F.scaled_dot_product_attention(
+            q.transpose(1, 2),
+            k.transpose(1, 2),
+            v.transpose(1, 2),
+            attn_mask=mask_full,
+            dropout_p=0.0,
+            is_causal=False,
+            scale=attn.scaling,
+            enable_gqa=(H != Hkv),
+        )
+        attn_bthd = attn_out.transpose(1, 2)  # [B, 1, H, D]
+
+    gated = fused_strided_sigmoid_gate(attn_bthd, gate)
+    attn_proj = attn.o_proj(gated)
+    mlp_in, residual_last = layer.post_attention_layernorm.forward_residual(attn_proj, residual_last)
+    mlp_out = layer.mlp(mlp_in)
+    final_h, _ = backbone.norm.forward_residual(mlp_out, residual_last, write_residual=False)
+    return final_h.squeeze(0) if varlen_ctx is not None else final_h.squeeze(1)
+
+
+def _make_fused_backbone_forward_last_tokens():
+    def _fused_backbone_forward_last_tokens(
+        self,
+        input_ids: torch.LongTensor,
+        attention_mask: dict[str, torch.Tensor | None],
+        position_ids: torch.LongTensor | None = None,
+        last_idx: torch.Tensor | None = None,
+        **kwargs,
+    ) -> torch.Tensor:
+        if not input_ids.is_cuda or not isinstance(attention_mask, dict):
+            h = self.forward(input_ids=input_ids, attention_mask=attention_mask, position_ids=position_ids, use_cache=False).last_hidden_state
+            return h[0, last_idx] if last_idx is not None else h[:, -1]
+
+        layers = self.layers
+        n_layers = len(layers)
+        last_layer = layers[n_layers - 1]
+        can_prune_last = (
+            getattr(last_layer, "block_type", None) == "full_attention"
+            and hasattr(last_layer, "self_attn")
+            and hasattr(last_layer.self_attn, "q_norm")
+            and hasattr(last_layer.self_attn.q_norm, "w_folded_fp32")
+            and hasattr(last_layer.self_attn.k_norm, "w_folded_fp32")
+        )
+        if not can_prune_last:
+            h = self.forward(input_ids=input_ids, attention_mask=attention_mask, position_ids=position_ids, use_cache=False).last_hidden_state
+            return h[0, last_idx] if last_idx is not None else h[:, -1]
+
+        hidden_states = self.embed_tokens(input_ids)
+        B, T = input_ids.shape
+        if position_ids is None:
+            text_pos = torch.arange(T, device=input_ids.device, dtype=torch.long)[None, :].expand(B, T)
+            rot_pos = text_pos[None, ...].expand(3, B, T)
+        elif position_ids.ndim == 2:
+            text_pos = position_ids
+            rot_pos = position_ids[None, ...].expand(3, B, T)
+        elif position_ids.ndim == 3 and position_ids.shape[0] == 4:
+            text_pos = position_ids[0]
+            rot_pos = position_ids[1:]
+        else:
+            text_pos = None
+            rot_pos = position_ids
+
+        position_embeddings = self.rotary_emb(hidden_states, rot_pos)
+        cos, _ = position_embeddings
+        if not (cos.ndim == 3 and cos.shape[0] == B and cos.shape[1] == T):
+            h = self.forward(input_ids=input_ids, attention_mask=attention_mask, position_ids=position_ids, use_cache=False).last_hidden_state
+            return h[0, last_idx] if last_idx is not None else h[:, -1]
+
+        mask_full = attention_mask.get("full_attention")
+        mask_lin = attention_mask.get("linear_attention")
+
+        residual = hidden_states
+        normed = layers[0].input_layernorm(hidden_states)
+
+        for i in range(n_layers - 1):
+            layer = layers[i]
+            if layer.block_type == "linear_attention":
+                attn_out = layer.linear_attn(
+                    hidden_states=normed,
+                    cache_params=None,
+                    attention_mask=mask_lin,
+                    **kwargs,
+                )
+            else:
+                attn_out, _ = layer.self_attn(
+                    hidden_states=normed,
+                    attention_mask=mask_full,
+                    position_ids=text_pos,
+                    past_key_values=None,
+                    position_embeddings=position_embeddings,
+                    **kwargs,
+                )
+
+            mlp_in, residual = layer.post_attention_layernorm.forward_residual(attn_out, residual)
+            mlp_out = layer.mlp(mlp_in)
+            normed, residual = layers[i + 1].input_layernorm.forward_residual(mlp_out, residual)
+
+        return _run_last_full_attn_pruned(
+            last_layer, self, normed, residual, position_embeddings, mask_full, last_idx
+        )
+
+    return _fused_backbone_forward_last_tokens
+
+
 def patch_norms(
     backbone: torch.nn.Module,
     *,
@@ -498,6 +675,8 @@ def patch_norms(
         ):
             backbone._orig_forward = backbone.forward
             backbone.forward = types.MethodType(_make_fused_backbone_forward(), backbone)
+            backbone.forward_last_tokens = types.MethodType(_make_fused_backbone_forward_last_tokens(), backbone)
             counts["backbone_residual_chain_fused"] = 1
+            counts["last_token_layer23_pruned"] = 1
 
     return counts
