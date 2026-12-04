@@ -104,7 +104,7 @@ def fused_btd_conv1d_silu_split_qkv(
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Run causal depthwise conv1d (k=4) + SiLU directly on [B, T, D] and write contiguous Q, K, V."""
     B, T, D = mixed_qkv.shape
-    x = mixed_qkv if mixed_qkv.is_contiguous() else mixed_qkv.contiguous()
+    x = mixed_qkv if mixed_qkv.stride(-1) == 1 else mixed_qkv.contiguous()
     q = torch.empty((B, T, key_dim), device=x.device, dtype=x.dtype)
     k = torch.empty((B, T, key_dim), device=x.device, dtype=x.dtype)
     v = torch.empty((B, T, value_dim), device=x.device, dtype=x.dtype)
