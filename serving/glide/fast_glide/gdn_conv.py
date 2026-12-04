@@ -42,6 +42,7 @@ def _btd_causal_conv1d_k4_silu_split_qkv_kernel(
     stride_vt,
     BLOCK_T: tl.constexpr,
     BLOCK_D: tl.constexpr,
+    FUSE_QK_L2NORM: tl.constexpr,
 ):
     pid_t = tl.program_id(0)
     pid_d = tl.program_id(1)
@@ -80,11 +81,19 @@ def _btd_causal_conv1d_k4_silu_split_qkv_kernel(
     acc = (x0 * w0[None, :] + x1 * w1[None, :] + x2 * w2[None, :] + x3 * w3[None, :]).to(tl.bfloat16, fp_downcast_rounding="rtne").to(tl.float32)
     out = tl.div_rn(acc, 1.0 + libdevice.exp(-acc)).to(tl.bfloat16, fp_downcast_rounding="rtne")
 
-    # Zero-divergence direct store into contiguous Q, K, or V
+    # Zero-divergence direct store into contiguous Q, K, or V (+ optional exact FLA L2Norm on Q/K in registers!)
     if d_start < KEY_DIM:
+        if FUSE_QK_L2NORM:
+            bx = out.to(tl.float32)
+            rstd = 1.0 / tl.sqrt(tl.sum(bx * bx, axis=1) + 1e-6)
+            out = (bx * rstd[:, None]).to(tl.bfloat16, fp_downcast_rounding="rtne")
         local_d = offs_d
         tl.store(Q_ptr + pid_b * stride_qb + offs_t[:, None] * stride_qt + local_d[None, :], out, mask=m3[:, None] & (local_d[None, :] < KEY_DIM))
     elif d_start < 2 * KEY_DIM:
+        if FUSE_QK_L2NORM:
+            bx = out.to(tl.float32)
+            rstd = 1.0 / tl.sqrt(tl.sum(bx * bx, axis=1) + 1e-6)
+            out = (bx * rstd[:, None]).to(tl.bfloat16, fp_downcast_rounding="rtne")
         local_d = offs_d - KEY_DIM
         tl.store(K_ptr + pid_b * stride_kb + offs_t[:, None] * stride_kt + local_d[None, :], out, mask=m3[:, None] & (local_d[None, :] < KEY_DIM))
     else:
@@ -109,8 +118,9 @@ def _varlen_causal_conv1d_k4_silu_split_qkv_kernel(
     stride_vt,
     BLOCK_T: tl.constexpr,
     BLOCK_D: tl.constexpr,
+    FUSE_QK_L2NORM: tl.constexpr,
 ):
-    """Varlen 1D packed [total_tokens, D] causal conv1d (k=4) + SiLU + contiguous Q/K/V split.
+    """Varlen 1D packed [total_tokens, D] causal conv1d (k=4) + SiLU + optional Q/K L2Norm + contiguous Q/K/V split.
     Resets the causal window cleanly to 0 at every sequence boundary cu_seqlens[pid_b]."""
     pid_t = tl.program_id(0)
     pid_d = tl.program_id(1)
@@ -153,9 +163,17 @@ def _varlen_causal_conv1d_k4_silu_split_qkv_kernel(
 
     g_t = seq_start + offs_t
     if d_start < KEY_DIM:
+        if FUSE_QK_L2NORM:
+            bx = out.to(tl.float32)
+            rstd = 1.0 / tl.sqrt(tl.sum(bx * bx, axis=1) + 1e-6)
+            out = (bx * rstd[:, None]).to(tl.bfloat16, fp_downcast_rounding="rtne")
         local_d = offs_d
         tl.store(Q_ptr + g_t[:, None] * stride_qt + local_d[None, :], out, mask=m3[:, None] & (local_d[None, :] < KEY_DIM))
     elif d_start < 2 * KEY_DIM:
+        if FUSE_QK_L2NORM:
+            bx = out.to(tl.float32)
+            rstd = 1.0 / tl.sqrt(tl.sum(bx * bx, axis=1) + 1e-6)
+            out = (bx * rstd[:, None]).to(tl.bfloat16, fp_downcast_rounding="rtne")
         local_d = offs_d - KEY_DIM
         tl.store(K_ptr + g_t[:, None] * stride_kt + local_d[None, :], out, mask=m3[:, None] & (local_d[None, :] < KEY_DIM))
     else:
@@ -173,8 +191,9 @@ def fused_varlen_conv1d_silu_split_qkv(
     block_t: int = 32,
     block_d: int = 128,
     num_warps: int = 4,
+    fuse_qk_l2norm: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Varlen causal depthwise conv1d (k=4) + SiLU on [1, total_tokens, D] -> contiguous [1, total, dim]."""
+    """Varlen causal depthwise conv1d (k=4) + SiLU (+ optional Q/K L2Norm) on [1, total_tokens, D]."""
     _, total, D = mixed_qkv.shape
     x = mixed_qkv[0] if mixed_qkv.stride(-1) == 1 else mixed_qkv[0].contiguous()
     q = torch.empty((1, total, key_dim), device=x.device, dtype=x.dtype)
@@ -189,6 +208,7 @@ def fused_varlen_conv1d_silu_split_qkv(
         stride_xt=x.stride(0),
         stride_qt=q.stride(1), stride_kt=k.stride(1), stride_vt=v.stride(1),
         BLOCK_T=block_t, BLOCK_D=block_d,
+        FUSE_QK_L2NORM=fuse_qk_l2norm,
         num_warps=num_warps,
     )
     return q, k, v
@@ -202,8 +222,9 @@ def fused_btd_conv1d_silu_split_qkv(
     block_t: int = 32,
     block_d: int = 128,
     num_warps: int = 4,
+    fuse_qk_l2norm: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Run causal depthwise conv1d (k=4) + SiLU directly on [B, T, D] and write contiguous Q, K, V."""
+    """Run causal depthwise conv1d (k=4) + SiLU (+ optional Q/K L2Norm) directly on [B, T, D]."""
     B, T, D = mixed_qkv.shape
     x = mixed_qkv if mixed_qkv.stride(-1) == 1 else mixed_qkv.contiguous()
     q = torch.empty((B, T, key_dim), device=x.device, dtype=x.dtype)
@@ -220,6 +241,7 @@ def fused_btd_conv1d_silu_split_qkv(
         stride_kb=k.stride(0), stride_kt=k.stride(1),
         stride_vb=v.stride(0), stride_vt=v.stride(1),
         BLOCK_T=block_t, BLOCK_D=block_d,
+        FUSE_QK_L2NORM=fuse_qk_l2norm,
         num_warps=num_warps,
     )
     return q, k, v
