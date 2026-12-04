@@ -76,10 +76,9 @@ def _btd_causal_conv1d_k4_silu_split_qkv_kernel(
     m3 = offs_t < T
     x3 = tl.load(base_x + offs_t[:, None] * stride_xt + offs_d[None, :], mask=m3[:, None] & d_mask[None, :], other=0.0).to(tl.float32)
 
-    # Depthwise causal conv + exact FP32 SiLU (matching PyTorch F.silu(conv_bf16))
-    # Note: PyTorch conv1d outputs bf16 then F.silu promotes to fp32 -> round conv sum to bf16 before silu for tighter parity!
-    acc = (x0 * w0[None, :] + x1 * w1[None, :] + x2 * w2[None, :] + x3 * w3[None, :]).to(tl.bfloat16).to(tl.float32)
-    out = tl.div_rn(acc, 1.0 + libdevice.exp(-acc)).to(tl.bfloat16)
+    # Depthwise causal conv + exact FP32 SiLU (matching PyTorch F.silu(conv_bf16) with IEEE RTNE)
+    acc = (x0 * w0[None, :] + x1 * w1[None, :] + x2 * w2[None, :] + x3 * w3[None, :]).to(tl.bfloat16, fp_downcast_rounding="rtne").to(tl.float32)
+    out = tl.div_rn(acc, 1.0 + libdevice.exp(-acc)).to(tl.bfloat16, fp_downcast_rounding="rtne")
 
     # Zero-divergence direct store into contiguous Q, K, or V
     if d_start < KEY_DIM:
