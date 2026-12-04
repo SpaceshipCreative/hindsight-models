@@ -28,10 +28,13 @@ RUN cd /tmp/causal-conv1d && TORCH_CUDA_ARCH_LIST="${CUDA_ARCH_LIST}" FORCE_CUDA
     && python3 -c "import causal_conv1d; print(\"causal_conv1d\", causal_conv1d.__version__)" \
     && rm -rf /tmp/causal-conv1d
 
+# Bake fast_glide fused Triton kernels into the container (opt-in via GLIDE_FAST_KERNELS=1).
+COPY fast_glide /opt/fast_glide
+
 # Optional per-process VRAM cap via CUDA_MEMORY_FRACTION env var (loaded automatically via sitecustomize).
-# Also persists the Triton kernel cache so restarts skip the ~40 s recompile.
+# Also enables opt-in fast_glide kernel patching when GLIDE_FAST_KERNELS=1.
 RUN cat <<'PY' > /usr/local/lib/python3.12/dist-packages/sitecustomize.py
-import os
+import os, sys
 _frac = os.environ.get("CUDA_MEMORY_FRACTION")
 if _frac:
     try:
@@ -40,13 +43,24 @@ if _frac:
             torch.cuda.set_per_process_memory_fraction(float(_frac), 0)
     except Exception:
         pass
+if os.environ.get("GLIDE_FAST_KERNELS", "0") in ("1", "true", "TRUE", "yes"):
+    for _p in ("/opt", os.environ.get("GLIDE_MODEL", "/model")):
+        if _p and _p not in sys.path:
+            sys.path.insert(0, _p)
+    try:
+        from fast_glide.hook import install_glide_hook
+        install_glide_hook()
+    except Exception:
+        pass
 PY
 
-ENV PYTHONPATH=/model
+ENV PYTHONPATH=/model:/opt
 ENV PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 ENV TRITON_CACHE_DIR=/opt/triton-cache
 ENV GLIDE_MODEL=/model
 ENV GLIDE_MODEL_NAME=glide-2b
+ENV GLIDE_FAST_KERNELS=1
+ENV GLIDE_FAST_ARCH=blackwell
 ENV GLIDE_MAX_BATCH=16
 ENV GLIDE_TOKEN_BUDGET=16384
 
