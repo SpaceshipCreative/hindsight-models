@@ -82,6 +82,11 @@ class CUDAGraphRunner:
             self.warmed.add(key)
             return self._run_unpadded(input_ids)
 
+        # Never evict from a live shared graph_pool_handle (eviction can invalidate shared pool blocks);
+        # once max_graphs hot shapes are pinned, fall through to eager for rare tail shapes.
+        if len(self.cache) >= self.max_graphs:
+            return None
+
         # 2nd call: capture into shared memory pool
         try:
             static_ids = input_ids.clone()
@@ -95,8 +100,6 @@ class CUDAGraphRunner:
             with torch.cuda.graph(g, pool=self.pool):
                 static_out = self._run_unpadded(static_ids)
 
-            if len(self.cache) >= self.max_graphs:
-                self.cache.popitem(last=False)
             self.cache[key] = _GraphEntry(g, static_ids, static_out)
             g.replay()
             return static_out.clone()
@@ -220,12 +223,16 @@ class VarlenCUDAGraphRunner:
             self.cache.move_to_end(key)
             entry.static_ids[:, :total_real].copy_(packed_ids)
             entry.static_pos[:, :total_real].copy_(pos_ids)
-            entry.static_cu.copy_(cu_b_cpu, non_blocking=True)
-            entry.static_ci.copy_(ci_b, non_blocking=True)
-            entry.static_co.copy_(co_b, non_blocking=True)
-            entry.static_last.copy_(last_b, non_blocking=True)
+            # Synchronous copy from small unpinned CPU metadata tensors before async graph replay
+            entry.static_cu.copy_(cu_b_cpu)
+            entry.static_ci.copy_(ci_b)
+            entry.static_co.copy_(co_b)
+            entry.static_last.copy_(last_b)
             entry.graph.replay()
             return entry.static_out[:B_real].clone()
+
+        if len(self.cache) >= self.max_graphs:
+            return None
 
         s_ids = torch.zeros((1, T_bucket), dtype=packed_ids.dtype, device=dev)
         s_ids[:, :total_real].copy_(packed_ids)
@@ -253,8 +260,6 @@ class VarlenCUDAGraphRunner:
             with torch.cuda.graph(g, pool=self.pool):
                 s_out = self._exec_static(s_ids, s_pos, s_cu, s_ci, s_co, s_last, max_seq_bucket)
 
-            if len(self.cache) >= self.max_graphs:
-                self.cache.popitem(last=False)
             self.cache[key] = _VarlenGraphEntry(g, s_ids, s_pos, s_cu, s_ci, s_co, s_last, s_out)
             g.replay()
             return s_out[:B_real].clone()
