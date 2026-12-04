@@ -8,6 +8,7 @@ import torch
 from .norms import patch_norms
 from .gdn_conv import patch_gdn_conv
 from .full_attn import patch_full_attn
+from .fused_proj import patch_fused_projections
 
 
 @dataclass
@@ -17,6 +18,7 @@ class FastGlideConfig:
     fuse_residual_add: bool = True
     fuse_gdn_conv: bool = True
     fuse_full_attn: bool = True
+    fuse_projections: bool = True
     enable_cudnn_sdp: bool = False  # False on sm_86 (head_dim=256 unsupported); True on sm_120
     # Architecture-tuned Triton launch parameters
     rmsnorm_num_warps: int = 8
@@ -25,6 +27,7 @@ class FastGlideConfig:
     conv_block_t: int = 32
     conv_block_d: int = 128
     conv_num_warps: int = 4
+    swiglu_block_n: int = 512
 
 
 def auto_config(device: torch.device | str | None = None) -> FastGlideConfig:
@@ -40,6 +43,7 @@ def auto_config(device: torch.device | str | None = None) -> FastGlideConfig:
                 conv_block_t=32,
                 conv_block_d=64,  # finer D-tiling across 188 SMs
                 conv_num_warps=4,
+                swiglu_block_n=256,  # finer SwiGLU grid across 188 SMs
             )
     return FastGlideConfig(
         arch="ampere",
@@ -50,6 +54,7 @@ def auto_config(device: torch.device | str | None = None) -> FastGlideConfig:
         conv_block_t=32,
         conv_block_d=128,
         conv_num_warps=4,
+        swiglu_block_n=512,
     )
 
 
@@ -78,6 +83,14 @@ def apply_fast_glide(target: Any, config: FastGlideConfig | None = None) -> dict
         report["full_attn"] = patch_full_attn(
             net,
             enable_cudnn_sdp=cfg.enable_cudnn_sdp,
+        )
+    if cfg.fuse_projections:
+        report["fused_proj"] = patch_fused_projections(
+            backbone,
+            conv_block_t=cfg.conv_block_t,
+            conv_block_d=cfg.conv_block_d,
+            conv_num_warps=cfg.conv_num_warps,
+            swiglu_block_n=cfg.swiglu_block_n,
         )
     return report
 
