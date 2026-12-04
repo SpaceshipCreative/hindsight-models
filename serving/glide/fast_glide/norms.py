@@ -35,7 +35,7 @@ def _qwen35_rmsnorm_fwd_kernel(
 
     var = tl.sum(x * x, axis=0) / N
     rstd = libdevice.rsqrt(var + eps)
-    y = (x * rstd * w).to(tl.bfloat16)
+    y = (x * rstd * w).to(tl.bfloat16, fp_downcast_rounding="rtne")
 
     tl.store(Y_ptr + row * stride_y_row + cols, y, mask=mask)
 
@@ -70,7 +70,7 @@ def _qwen35_rmsnorm_strided4d_fwd_kernel(
 
     var = tl.sum(x * x, axis=0) / N
     rstd = libdevice.rsqrt(var + eps)
-    y = (x * rstd * w).to(tl.bfloat16)
+    y = (x * rstd * w).to(tl.bfloat16, fp_downcast_rounding="rtne")
 
     tl.store(Y_ptr + row * N + cols, y, mask=mask)
 
@@ -86,6 +86,7 @@ def _qwen35_residual_rmsnorm_fwd_kernel(
     N: tl.constexpr,
     eps,
     BLOCK_SIZE: tl.constexpr,
+    WRITE_RESIDUAL: tl.constexpr,
 ):
     """Fuses `residual = residual + hidden_states; hidden_states = rmsnorm(residual)` in one pass."""
     row = tl.program_id(0)
@@ -95,15 +96,16 @@ def _qwen35_residual_rmsnorm_fwd_kernel(
     off = row * stride_row + cols
     x = tl.load(X_ptr + off, mask=mask, other=0.0)
     r = tl.load(R_ptr + off, mask=mask, other=0.0)
-    # Match PyTorch BF16 residual add exactly before FP32 norm
-    added = (r.to(tl.float32) + x.to(tl.float32)).to(tl.bfloat16)
-    tl.store(R_out_ptr + off, added, mask=mask)
+    # Match PyTorch BF16 residual add exactly (IEEE RTNE) before FP32 norm
+    added = (r.to(tl.float32) + x.to(tl.float32)).to(tl.bfloat16, fp_downcast_rounding="rtne")
+    if WRITE_RESIDUAL:
+        tl.store(R_out_ptr + off, added, mask=mask)
 
     h = added.to(tl.float32)
     w = tl.load(W_ptr + cols, mask=mask, other=0.0)
     var = tl.sum(h * h, axis=0) / N
     rstd = libdevice.rsqrt(var + eps)
-    y = (h * rstd * w).to(tl.bfloat16)
+    y = (h * rstd * w).to(tl.bfloat16, fp_downcast_rounding="rtne")
     tl.store(Y_ptr + off, y, mask=mask)
 
 
@@ -143,10 +145,10 @@ def _qwen35_rmsnorm_gated_fwd_kernel(
     var = tl.sum(x * x, axis=1) / N
     rstd = libdevice.rsqrt(var + eps)[:, None]
 
-    normed = (x * rstd).to(tl.bfloat16)
-    scaled = (normed.to(tl.float32) * w[None, :].to(tl.float32)).to(tl.bfloat16).to(tl.float32)
+    normed = (x * rstd).to(tl.bfloat16, fp_downcast_rounding="rtne")
+    scaled = (normed.to(tl.float32) * w[None, :].to(tl.float32)).to(tl.bfloat16, fp_downcast_rounding="rtne").to(tl.float32)
     silu_g = tl.div_rn(g, 1.0 + libdevice.exp(-g))
-    y = (scaled * silu_g).to(tl.bfloat16)
+    y = (scaled * silu_g).to(tl.bfloat16, fp_downcast_rounding="rtne")
 
     tl.store(Y_ptr + x_offs, y, mask=mask)
 
@@ -203,22 +205,24 @@ def fused_qwen35_residual_rmsnorm(
     w_fp32: torch.Tensor,
     eps: float,
     num_warps: int = 8,
-) -> tuple[torch.Tensor, torch.Tensor]:
-    """Returns (normed, residual_out) where residual_out = residual + x."""
+    write_residual: bool = True,
+) -> tuple[torch.Tensor, torch.Tensor | None]:
+    """Returns (normed, residual_out) where residual_out = residual + x (or None if write_residual=False)."""
     N = x.shape[-1]
     BLOCK_SIZE = triton.next_power_of_2(N)
     xc = x if x.is_contiguous() else x.contiguous()
     rc = residual if residual.is_contiguous() else residual.contiguous()
     y = torch.empty_like(xc)
-    r_out = torch.empty_like(rc)
+    r_out = torch.empty_like(rc) if write_residual else y
     n_rows = xc.numel() // N
     warps = 4 if BLOCK_SIZE <= 256 else num_warps
     _qwen35_residual_rmsnorm_fwd_kernel[(n_rows,)](
         xc, rc, w_fp32, y, r_out,
         N, N=N, eps=eps, BLOCK_SIZE=BLOCK_SIZE,
+        WRITE_RESIDUAL=write_residual,
         num_warps=warps,
     )
-    return y, r_out
+    return y, (r_out if write_residual else None)
 
 
 def fused_qwen35_rmsnorm_gated(
@@ -273,11 +277,21 @@ class FusedQwen35RMSNorm(torch.nn.Module):
         out = out * torch.rsqrt(out.pow(2).mean(-1, keepdim=True) + self.eps)
         return (out * self.w_folded_fp32).type_as(x)
 
-    def forward_residual(self, x: torch.Tensor, residual: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    def forward_residual(
+        self,
+        x: torch.Tensor,
+        residual: torch.Tensor,
+        *,
+        write_residual: bool = True,
+    ) -> tuple[torch.Tensor, torch.Tensor | None]:
         if x.is_cuda and x.dtype == torch.bfloat16 and residual.dtype == torch.bfloat16:
-            return fused_qwen35_residual_rmsnorm(x, residual, self.w_folded_fp32, self.eps, num_warps=self.num_warps)
+            return fused_qwen35_residual_rmsnorm(
+                x, residual, self.w_folded_fp32, self.eps,
+                num_warps=self.num_warps,
+                write_residual=write_residual,
+            )
         r_out = residual + x
-        return self.forward(r_out), r_out
+        return self.forward(r_out), (r_out if write_residual else None)
 
 
 class FusedQwen35RMSNormGated(torch.nn.Module):
@@ -353,6 +367,96 @@ def _fused_decoder_layer_forward(
     return hidden_states
 
 
+def _make_fused_backbone_forward():
+    from transformers.models.qwen3_5.modeling_qwen3_5 import Qwen3_5ModelOutputWithPast
+
+    def _fused_backbone_forward(
+        self,
+        input_ids: torch.LongTensor | None = None,
+        attention_mask: torch.Tensor | None = None,
+        position_ids: torch.LongTensor | None = None,
+        past_key_values=None,
+        inputs_embeds: torch.FloatTensor | None = None,
+        use_cache: bool | None = None,
+        **kwargs,
+    ):
+        if (
+            input_ids is None
+            or inputs_embeds is not None
+            or past_key_values is not None
+            or use_cache
+            or not isinstance(attention_mask, dict)
+            or not input_ids.is_cuda
+        ):
+            return self._orig_forward(
+                input_ids=input_ids,
+                attention_mask=attention_mask,
+                position_ids=position_ids,
+                past_key_values=past_key_values,
+                inputs_embeds=inputs_embeds,
+                use_cache=use_cache,
+                **kwargs,
+            )
+
+        hidden_states = self.embed_tokens(input_ids)
+        B, T = input_ids.shape
+        if position_ids is None:
+            text_pos = torch.arange(T, device=input_ids.device, dtype=torch.long)[None, :].expand(B, T)
+            rot_pos = text_pos[None, ...].expand(3, B, T)
+        elif position_ids.ndim == 2:
+            text_pos = position_ids
+            rot_pos = position_ids[None, ...].expand(3, B, T)
+        elif position_ids.ndim == 3 and position_ids.shape[0] == 4:
+            text_pos = position_ids[0]
+            rot_pos = position_ids[1:]
+        else:
+            text_pos = None
+            rot_pos = position_ids
+
+        position_embeddings = self.rotary_emb(hidden_states, rot_pos)
+        mask_full = attention_mask.get("full_attention")
+        mask_lin = attention_mask.get("linear_attention")
+
+        layers = self.layers
+        n_layers = len(layers)
+        residual = hidden_states
+        normed = layers[0].input_layernorm(hidden_states)
+
+        for i in range(n_layers):
+            layer = layers[i]
+            if layer.block_type == "linear_attention":
+                attn_out = layer.linear_attn(
+                    hidden_states=normed,
+                    cache_params=None,
+                    attention_mask=mask_lin,
+                    **kwargs,
+                )
+            else:
+                attn_out, _ = layer.self_attn(
+                    hidden_states=normed,
+                    attention_mask=mask_full,
+                    position_ids=text_pos,
+                    past_key_values=None,
+                    position_embeddings=position_embeddings,
+                    **kwargs,
+                )
+
+            mlp_in, residual = layer.post_attention_layernorm.forward_residual(attn_out, residual)
+            mlp_out = layer.mlp(mlp_in)
+
+            if i + 1 < n_layers:
+                normed, residual = layers[i + 1].input_layernorm.forward_residual(mlp_out, residual)
+            else:
+                hidden_states, _ = self.norm.forward_residual(mlp_out, residual, write_residual=False)
+
+        return Qwen3_5ModelOutputWithPast(
+            last_hidden_state=hidden_states,
+            past_key_values=None,
+        )
+
+    return _fused_backbone_forward
+
+
 def patch_norms(
     backbone: torch.nn.Module,
     *,
@@ -362,7 +466,7 @@ def patch_norms(
     fuse_residual_add: bool = True,
 ) -> dict[str, int]:
     """Replace all Qwen3_5RMSNorm and Qwen3_5RMSNormGated modules in-place."""
-    counts = {"rmsnorm": 0, "rmsnorm_gated": 0, "decoder_residual_fused": 0}
+    counts = {"rmsnorm": 0, "rmsnorm_gated": 0, "decoder_residual_fused": 0, "backbone_residual_chain_fused": 0}
 
     def _replace(module: torch.nn.Module):
         for name, child in list(module.named_children()):
@@ -387,5 +491,13 @@ def patch_norms(
             if isinstance(getattr(layer, "post_attention_layernorm", None), FusedQwen35RMSNorm):
                 layer.forward = types.MethodType(_fused_decoder_layer_forward, layer)
                 counts["decoder_residual_fused"] += 1
+        if (
+            len(backbone.layers) > 0
+            and isinstance(getattr(backbone, "norm", None), FusedQwen35RMSNorm)
+            and all(isinstance(getattr(l, "input_layernorm", None), FusedQwen35RMSNorm) for l in backbone.layers)
+        ):
+            backbone._orig_forward = backbone.forward
+            backbone.forward = types.MethodType(_make_fused_backbone_forward(), backbone)
+            counts["backbone_residual_chain_fused"] = 1
 
     return counts
