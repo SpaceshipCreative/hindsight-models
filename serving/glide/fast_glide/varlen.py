@@ -26,13 +26,14 @@ def _run_varlen_backbone(
     max_seqlen: int,
     cu_seqlens_cpu: torch.Tensor | None = None,
 ) -> torch.Tensor:
-    from fla.ops.utils.index import prepare_chunk_indices
+    from fla.ops.utils.index import prepare_chunk_indices, prepare_chunk_offsets
 
     backbone = net.backbone
     mask = {"full_attention": None, "linear_attention": None}
-    # Precompute FLA chunk_indices ONCE per batch (reused across all 18 GDN layers, avoids 18x syncs)
+    # Precompute FLA chunk_indices & chunk_offsets ONCE per batch (reused across all 18 GDN layers)
     chunk_indices = prepare_chunk_indices(cu_seqlens, 64, cu_seqlens_cpu=cu_seqlens_cpu)
-    backbone._varlen_ctx = (cu_seqlens, max_seqlen, chunk_indices)
+    chunk_offsets = prepare_chunk_offsets(cu_seqlens_cpu if cu_seqlens_cpu is not None else cu_seqlens, 64).to(cu_seqlens.device)
+    backbone._varlen_ctx = (cu_seqlens, max_seqlen, chunk_indices, chunk_offsets)
     last_idx = cu_seqlens[1:].to(torch.long) - 1
     try:
         if hasattr(backbone, "forward_last_tokens"):
@@ -92,7 +93,7 @@ def patch_varlen(target) -> dict[str, bool]:
         # Per-sequence position IDs: [0..L0-1, 0..L1-1, ...]
         seq_offsets = torch.repeat_interleave(cu_seqlens[:-1], lengths.to(torch.long))
         pos_ids = (torch.arange(total, device=input_ids.device, dtype=torch.long) - seq_offsets.to(torch.long)).unsqueeze(0)
-        return _run_varlen_backbone(self, packed_ids, pos_ids, cu_seqlens, max_seqlen)
+        return self.forward_varlen(packed_ids, pos_ids, cu_seqlens, max_seqlen)
 
     net.forward = types.MethodType(_varlen_net_forward, net)
     net.forward_varlen = types.MethodType(
