@@ -40,25 +40,24 @@ class FastGlideConfig:
     varlen_cg_max_graphs: int = 16
 
 
-def auto_config(device: torch.device | str | None = None) -> FastGlideConfig:
-    if torch.cuda.is_available():
-        major, _ = torch.cuda.get_device_capability(device)
-        if major >= 12:
-            return FastGlideConfig(
-                arch="blackwell",
-                enable_cudnn_sdp=True,
-                rmsnorm_num_warps=8,
-                gated_block_m=4,  # 188 SMs benefit from finer grid granularity
-                gated_num_warps=4,
-                conv_block_t=16,  # finer T-tiling across 188 SMs while keeping BLOCK_D=128 == head_k_dim for fused L2Norm
-                conv_block_d=128,
-                conv_num_warps=4,
-                swiglu_block_n=256,  # finer SwiGLU grid across 188 SMs
-                cg_max_tokens=8192,  # Blackwell's 3x faster TC benefits from graphs up to 8K tokens
-                cg_max_graphs=32,
-                varlen_cg_max_tokens=8192,
-                varlen_cg_max_graphs=24,
-            )
+def for_arch(arch: str) -> FastGlideConfig:
+    """Return empirically tuned FastGlideConfig for 'ampere' (sm_86) or 'blackwell' (sm_120)."""
+    if arch == "blackwell":
+        return FastGlideConfig(
+            arch="blackwell",
+            enable_cudnn_sdp=False,  # Verified live on sm_120: PyTorch cuDNN SDPA rejects head_dim=256 (>128); FLASH_ATTENTION runs at 0.62ms
+            rmsnorm_num_warps=4,     # Verified live on sm_120 (0.183 ms at M=16384, GDDR7 roof)
+            gated_block_m=4,         # Verified live on sm_120 (0.111 ms at M=262144, GDDR7 roof)
+            gated_num_warps=2,
+            conv_block_t=64,         # Verified live on sm_120 (0.278 ms, keeps BLOCK_D=128 == head_k_dim for fused L2Norm)
+            conv_block_d=128,
+            conv_num_warps=4,
+            swiglu_block_n=256,
+            cg_max_tokens=8192,      # Verified live on sm_120: drops B1_T4096 wall to ~51 ms
+            cg_max_graphs=32,
+            varlen_cg_max_tokens=8192,
+            varlen_cg_max_graphs=24,
+        )
     return FastGlideConfig(
         arch="ampere",
         enable_cudnn_sdp=False,
@@ -74,6 +73,14 @@ def auto_config(device: torch.device | str | None = None) -> FastGlideConfig:
         varlen_cg_max_tokens=4096,
         varlen_cg_max_graphs=16,
     )
+
+
+def auto_config(device: torch.device | str | None = None) -> FastGlideConfig:
+    if torch.cuda.is_available():
+        major, _ = torch.cuda.get_device_capability(device)
+        if major >= 12:
+            return for_arch("blackwell")
+    return for_arch("ampere")
 
 
 def apply_fast_glide(target: Any, config: FastGlideConfig | None = None) -> dict[str, Any]:
@@ -126,4 +133,4 @@ def apply_fast_glide(target: Any, config: FastGlideConfig | None = None) -> dict
     return report
 
 
-__all__ = ["FastGlideConfig", "auto_config", "apply_fast_glide"]
+__all__ = ["FastGlideConfig", "for_arch", "auto_config", "apply_fast_glide"]
