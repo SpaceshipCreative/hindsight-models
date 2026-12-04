@@ -114,12 +114,16 @@ def _qwen35_rmsnorm_gated_fwd_kernel(
     W_ptr,
     Y_ptr,
     n_rows,
+    stride_g_tok,
+    H: tl.constexpr,
     N: tl.constexpr,
     eps,
     BLOCK_M: tl.constexpr,
     BLOCK_N: tl.constexpr,
 ):
-    """Fused Qwen3_5RMSNormGated processing BLOCK_M rows of head_v_dim=128 per program."""
+    """Fused Qwen3_5RMSNormGated processing BLOCK_M rows of head_v_dim=128 per program.
+    Supports strided gate tensor G (e.g. slice of fused qkvzba with stride_g_tok=8224) with zero copy.
+    """
     pid = tl.program_id(0)
     rows = pid * BLOCK_M + tl.arange(0, BLOCK_M)
     cols = tl.arange(0, BLOCK_N)
@@ -127,24 +131,24 @@ def _qwen35_rmsnorm_gated_fwd_kernel(
     cmask = cols < N
     mask = rmask[:, None] & cmask[None, :]
 
-    offs = rows[:, None] * N + cols[None, :]
-    x = tl.load(X_ptr + offs, mask=mask, other=0.0).to(tl.float32)
-    g = tl.load(G_ptr + offs, mask=mask, other=0.0).to(tl.float32)
+    x_offs = rows[:, None] * N + cols[None, :]
+    tok = rows // H
+    head = rows % H
+    g_offs = (tok * stride_g_tok + head * N)[:, None] + cols[None, :]
+
+    x = tl.load(X_ptr + x_offs, mask=mask, other=0.0).to(tl.float32)
+    g = tl.load(G_ptr + g_offs, mask=mask, other=0.0).to(tl.float32)
     w = tl.load(W_ptr + cols, mask=cmask, other=0.0)  # bf16
 
     var = tl.sum(x * x, axis=1) / N
     rstd = libdevice.rsqrt(var + eps)[:, None]
 
-    # Exact Qwen3_5RMSNormGated order:
-    #   normed_bf16 = (x * rstd).to(bf16)
-    #   scaled = (w * normed_bf16)  -> bf16
-    #   out = (scaled.float() * silu(g.float())).to(bf16)
     normed = (x * rstd).to(tl.bfloat16)
     scaled = (normed.to(tl.float32) * w[None, :].to(tl.float32)).to(tl.bfloat16).to(tl.float32)
     silu_g = tl.div_rn(g, 1.0 + libdevice.exp(-g))
     y = (scaled * silu_g).to(tl.bfloat16)
 
-    tl.store(Y_ptr + offs, y, mask=mask)
+    tl.store(Y_ptr + x_offs, y, mask=mask)
 
 
 def fused_qwen35_rmsnorm(
@@ -224,17 +228,26 @@ def fused_qwen35_rmsnorm_gated(
     eps: float,
     block_m: int = 8,
     num_warps: int = 4,
+    gate_tok_stride: int | None = None,
+    num_heads: int = 16,
 ) -> torch.Tensor:
     N = x.shape[-1]
     BLOCK_N = triton.next_power_of_2(N)
     xc = x if x.is_contiguous() else x.contiguous()
-    gc = gate if gate.is_contiguous() else gate.contiguous()
+    if gate_tok_stride is not None and gate.stride(-1) == 1:
+        gc = gate
+        stride_g_tok = gate_tok_stride
+        H = num_heads
+    else:
+        gc = gate if gate.is_contiguous() else gate.contiguous()
+        stride_g_tok = N
+        H = 1
     y = torch.empty_like(xc)
     n_rows = xc.numel() // N
     grid = (triton.cdiv(n_rows, block_m),)
     _qwen35_rmsnorm_gated_fwd_kernel[grid](
         xc, gc, w_bf16, y,
-        n_rows, N=N, eps=eps,
+        n_rows, stride_g_tok, H=H, N=N, eps=eps,
         BLOCK_M=block_m, BLOCK_N=BLOCK_N,
         num_warps=num_warps,
     )
@@ -278,7 +291,7 @@ class FusedQwen35RMSNormGated(torch.nn.Module):
         self.num_warps = int(num_warps)
         self.weight = orig_norm.weight
 
-    def forward(self, hidden_states: torch.Tensor, gate: torch.Tensor) -> torch.Tensor:
+    def forward(self, hidden_states: torch.Tensor, gate: torch.Tensor, gate_tok_stride: int | None = None, num_heads: int = 16) -> torch.Tensor:
         if (
             hidden_states.is_cuda
             and hidden_states.dtype == torch.bfloat16
@@ -292,6 +305,8 @@ class FusedQwen35RMSNormGated(torch.nn.Module):
                 self.variance_epsilon,
                 block_m=self.block_m,
                 num_warps=self.num_warps,
+                gate_tok_stride=gate_tok_stride,
+                num_heads=num_heads,
             )
         input_dtype = hidden_states.dtype
         h = hidden_states.to(torch.float32)
