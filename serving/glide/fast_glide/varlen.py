@@ -18,10 +18,21 @@ import torch
 import torch.nn.functional as F
 
 
-def _run_varlen_backbone(net, packed_ids: torch.Tensor, pos_ids: torch.Tensor, cu_seqlens: torch.Tensor, max_seqlen: int) -> torch.Tensor:
+def _run_varlen_backbone(
+    net,
+    packed_ids: torch.Tensor,
+    pos_ids: torch.Tensor,
+    cu_seqlens: torch.Tensor,
+    max_seqlen: int,
+    cu_seqlens_cpu: torch.Tensor | None = None,
+) -> torch.Tensor:
+    from fla.ops.utils.index import prepare_chunk_indices
+
     backbone = net.backbone
     mask = {"full_attention": None, "linear_attention": None}
-    backbone._varlen_ctx = (cu_seqlens, max_seqlen)
+    # Precompute FLA chunk_indices ONCE per batch (reused across all 18 GDN layers, avoids 18x syncs)
+    chunk_indices = prepare_chunk_indices(cu_seqlens, 64, cu_seqlens_cpu=cu_seqlens_cpu)
+    backbone._varlen_ctx = (cu_seqlens, max_seqlen, chunk_indices)
     try:
         h = backbone(input_ids=packed_ids, attention_mask=mask, position_ids=pos_ids, use_cache=False).last_hidden_state
     finally:
@@ -80,7 +91,9 @@ def patch_varlen(target) -> dict[str, bool]:
 
     net.forward = types.MethodType(_varlen_net_forward, net)
     net.forward_varlen = types.MethodType(
-        lambda self, packed_ids, pos_ids, cu_seqlens, max_seqlen: _run_varlen_backbone(self, packed_ids, pos_ids, cu_seqlens, max_seqlen),
+        lambda self, packed_ids, pos_ids, cu_seqlens, max_seqlen, cu_seqlens_cpu=None: _run_varlen_backbone(
+            self, packed_ids, pos_ids, cu_seqlens, max_seqlen, cu_seqlens_cpu=cu_seqlens_cpu
+        ),
         net,
     )
 
@@ -123,8 +136,9 @@ def patch_varlen(target) -> dict[str, bool]:
                         flat_pos = [p for L in lens for p in range(L)]
                         packed_ids = torch.tensor(flat_ids, dtype=torch.long, device=self.device).unsqueeze(0)
                         pos_ids = torch.tensor(flat_pos, dtype=torch.long, device=self.device).unsqueeze(0)
-                        cu_seqlens = torch.tensor(cu_list, dtype=torch.int32, device=self.device)
-                        out = self.network.forward_varlen(packed_ids, pos_ids, cu_seqlens, max(lens))
+                        cu_cpu = torch.tensor(cu_list, dtype=torch.int32)
+                        cu_seqlens = cu_cpu.to(self.device)
+                        out = self.network.forward_varlen(packed_ids, pos_ids, cu_seqlens, max(lens), cu_seqlens_cpu=cu_cpu)
                     for k, v in zip(idx, out.float().cpu().tolist()):
                         res[k] = v
                     i = j
