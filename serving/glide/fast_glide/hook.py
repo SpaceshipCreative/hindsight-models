@@ -31,7 +31,21 @@ def install_glide_hook() -> bool:
         if arch == "auto":
             cfg = auto_config()
         elif arch == "blackwell":
-            cfg = FastGlideConfig(arch="blackwell", enable_cudnn_sdp=True, rmsnorm_num_warps=8, gated_block_m=4, gated_num_warps=4, conv_block_t=32, conv_block_d=64, conv_num_warps=4, swiglu_block_n=256, cg_max_tokens=8192, cg_max_graphs=32)
+            cfg = FastGlideConfig(
+                arch="blackwell",
+                enable_cudnn_sdp=True,
+                rmsnorm_num_warps=8,
+                gated_block_m=4,
+                gated_num_warps=4,
+                conv_block_t=16,
+                conv_block_d=128,
+                conv_num_warps=4,
+                swiglu_block_n=256,
+                cg_max_tokens=8192,
+                cg_max_graphs=32,
+                varlen_cg_max_tokens=8192,
+                varlen_cg_max_graphs=24,
+            )
         else:
             cfg = FastGlideConfig(arch=arch)
         rep = apply_fast_glide(model, cfg)

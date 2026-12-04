@@ -24,6 +24,7 @@ class FastGlideConfig:
     fuse_swiglu_gemm: bool = True
     enable_varlen: bool = True
     enable_cuda_graphs: bool = True
+    enable_varlen_cuda_graphs: bool = True
     enable_cudnn_sdp: bool = False  # False on sm_86 (head_dim=256 unsupported); True on sm_120
     # Architecture-tuned Triton & CUDA Graph parameters
     rmsnorm_num_warps: int = 8
@@ -35,6 +36,8 @@ class FastGlideConfig:
     swiglu_block_n: int = 512
     cg_max_tokens: int = 4096
     cg_max_graphs: int = 24
+    varlen_cg_max_tokens: int = 4096
+    varlen_cg_max_graphs: int = 16
 
 
 def auto_config(device: torch.device | str | None = None) -> FastGlideConfig:
@@ -53,6 +56,8 @@ def auto_config(device: torch.device | str | None = None) -> FastGlideConfig:
                 swiglu_block_n=256,  # finer SwiGLU grid across 188 SMs
                 cg_max_tokens=8192,  # Blackwell's 3x faster TC benefits from graphs up to 8K tokens
                 cg_max_graphs=32,
+                varlen_cg_max_tokens=8192,
+                varlen_cg_max_graphs=24,
             )
     return FastGlideConfig(
         arch="ampere",
@@ -66,6 +71,8 @@ def auto_config(device: torch.device | str | None = None) -> FastGlideConfig:
         swiglu_block_n=512,
         cg_max_tokens=4096,
         cg_max_graphs=24,
+        varlen_cg_max_tokens=4096,
+        varlen_cg_max_graphs=16,
     )
 
 
@@ -112,6 +119,9 @@ def apply_fast_glide(target: Any, config: FastGlideConfig | None = None) -> dict
             target,
             max_tokens=cfg.cg_max_tokens,
             max_graphs=cfg.cg_max_graphs,
+            enable_varlen_graphs=cfg.enable_varlen_cuda_graphs,
+            varlen_max_tokens=cfg.varlen_cg_max_tokens,
+            varlen_max_graphs=cfg.varlen_cg_max_graphs,
         )
     return report
 

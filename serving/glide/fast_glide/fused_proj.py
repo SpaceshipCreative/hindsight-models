@@ -367,7 +367,10 @@ def _patch_mlps(backbone: nn.Module, swiglu_block_n: int = 512, arch: str = "amp
 def _patch_gdn_projections(backbone: nn.Module, block_t: int, block_d: int, num_warps: int) -> int:
     from transformers.models.qwen3_5.modeling_qwen3_5 import apply_mask_to_padding_states
     from fla.ops.gated_delta_rule.chunk_fwd import chunk_gated_delta_rule_fwd_intra
-    from fla.ops.common.chunk_delta_h import chunk_gated_delta_rule_fwd_h
+    from fla.ops.common.chunk_delta_h import (
+        chunk_gated_delta_rule_fwd_h,
+        chunk_gated_delta_rule_fwd_kernel_h_blockdim64,
+    )
     from fla.ops.common.chunk_o import chunk_fwd_o
     from fla.ops.utils.index import prepare_chunk_indices
 
@@ -415,13 +418,12 @@ def _patch_gdn_projections(backbone: nn.Module, block_t: int, block_d: int, num_
             qkvzba = self.in_proj_qkvzba(hidden_states)
             mixed_qkv = qkvzba[..., : self._qkv_dim]
             z_strided = qkvzba[..., self._qkv_dim : self._off_b]
+            chunk_offsets = None
 
             if varlen_ctx is not None:
-                if len(varlen_ctx) >= 3:
-                    cu_seqlens, max_seqlen, chunk_indices = varlen_ctx[0], varlen_ctx[1], varlen_ctx[2]
-                else:
-                    cu_seqlens, max_seqlen = varlen_ctx[0], varlen_ctx[1]
-                    chunk_indices = prepare_chunk_indices(cu_seqlens, 64)
+                cu_seqlens, max_seqlen = varlen_ctx[0], varlen_ctx[1]
+                chunk_indices = varlen_ctx[2] if len(varlen_ctx) >= 3 else prepare_chunk_indices(cu_seqlens, 64)
+                chunk_offsets = varlen_ctx[3] if len(varlen_ctx) >= 4 else None
                 query, key, value = fused_varlen_conv1d_silu_split_qkv(
                     mixed_qkv,
                     self._conv_w_d4,
@@ -472,7 +474,8 @@ def _patch_gdn_projections(backbone: nn.Module, block_t: int, block_d: int, num_
                 query = query.repeat_interleave(self.num_v_heads // self.num_k_heads, dim=2)
                 key = key.repeat_interleave(self.num_v_heads // self.num_k_heads, dim=2)
 
-            # Direct FLA inference forward: skips autograd.Function, l2norm_fwd (x2), chunk_local_cumsum, & prepare_chunk_indices!
+            # Direct FLA inference forward: skips autograd.Function, l2norm_fwd (x2), chunk_local_cumsum,
+            # prepare_chunk_indices, and (when chunk_offsets provided) prepare_chunk_offsets for CUDA-graph safety!
             w, u, _ = chunk_gated_delta_rule_fwd_intra(
                 k=key,
                 v=value,
@@ -482,17 +485,45 @@ def _patch_gdn_projections(backbone: nn.Module, block_t: int, block_d: int, num_
                 chunk_size=64,
                 chunk_indices=chunk_indices,
             )
-            h, v_new, _ = chunk_gated_delta_rule_fwd_h(
-                k=key,
-                w=w,
-                u=u,
-                g=g_cs,
-                initial_state=None,
-                output_final_state=False,
-                chunk_size=64,
-                cu_seqlens=cu_seqlens,
-                chunk_indices=chunk_indices,
-            )
+            if cu_seqlens is not None and chunk_offsets is not None:
+                N_seq = int(cu_seqlens.shape[0]) - 1
+                NT = int(chunk_indices.shape[0])
+                H_k, K_d, V_d, HV = key.shape[2], key.shape[3], u.shape[3], u.shape[2]
+                h = key.new_empty(B, NT, HV, K_d, V_d)
+                v_new = torch.empty_like(u)
+                grid_h = lambda meta: (triton.cdiv(V_d, meta["BV"]), N_seq * HV)
+                chunk_gated_delta_rule_fwd_kernel_h_blockdim64[grid_h](
+                    k=key,
+                    v=u,
+                    w=w,
+                    v_new=v_new,
+                    g=g_cs,
+                    gk=None,
+                    h=h,
+                    h0=None,
+                    ht=None,
+                    cu_seqlens=cu_seqlens,
+                    chunk_offsets=chunk_offsets,
+                    T=T,
+                    H=H_k,
+                    HV=HV,
+                    K=K_d,
+                    V=V_d,
+                    BT=64,
+                    STATE_V_FIRST=False,
+                )
+            else:
+                h, v_new, _ = chunk_gated_delta_rule_fwd_h(
+                    k=key,
+                    w=w,
+                    u=u,
+                    g=g_cs,
+                    initial_state=None,
+                    output_final_state=False,
+                    chunk_size=64,
+                    cu_seqlens=cu_seqlens,
+                    chunk_indices=chunk_indices,
+                )
             core_attn_out = chunk_fwd_o(
                 q=query,
                 k=key,
