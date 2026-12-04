@@ -21,7 +21,7 @@ import triton.language as tl
 from triton.language.extra.cuda import libdevice
 
 from .gdn_conv import fused_btd_conv1d_silu_split_qkv, fused_varlen_conv1d_silu_split_qkv
-from .full_attn import fused_partial_rope_inplace, fused_strided_sigmoid_gate
+from .full_attn import fused_partial_rope_inplace, fused_qk_rmsnorm_partial_rope, fused_strided_sigmoid_gate
 
 
 @triton.jit
@@ -444,17 +444,34 @@ def _patch_full_attn_qkv(backbone: nn.Module) -> int:
             k_raw = qkv_out[..., self._q_dim : self._q_dim + self._k_dim].view(B, T, Hkv, D)
             v = qkv_out[..., self._q_dim + self._k_dim :].view(B, T, Hkv, D)
 
-            # q_norm & k_norm handle strided 4D directly with zero copy!
-            q = self.q_norm(q_raw)
-            k = self.k_norm(k_raw)
-
             cos, sin = position_embeddings
-            if cos.ndim == 3 and cos.shape[0] == B and cos.shape[1] == T:
-                fused_partial_rope_inplace(q, k, cos, sin)
+            if (
+                cos.ndim == 3
+                and cos.shape[0] == B
+                and cos.shape[1] == T
+                and hasattr(self.q_norm, "w_folded_fp32")
+                and hasattr(self.k_norm, "w_folded_fp32")
+                and q_raw.stride(-1) == 1
+                and k_raw.stride(-1) == 1
+            ):
+                q, k = fused_qk_rmsnorm_partial_rope(
+                    q_raw,
+                    k_raw,
+                    self.q_norm.w_folded_fp32,
+                    self.k_norm.w_folded_fp32,
+                    cos,
+                    sin,
+                    self.q_norm.eps,
+                )
             else:
-                from transformers.models.qwen3_5.modeling_qwen3_5 import apply_rotary_pos_emb
-                qt, kt = apply_rotary_pos_emb(q.transpose(1, 2), k.transpose(1, 2), cos, sin)
-                q, k = qt.transpose(1, 2), kt.transpose(1, 2)
+                q = self.q_norm(q_raw)
+                k = self.k_norm(k_raw)
+                if cos.ndim == 3 and cos.shape[0] == B and cos.shape[1] == T:
+                    fused_partial_rope_inplace(q, k, cos, sin)
+                else:
+                    from transformers.models.qwen3_5.modeling_qwen3_5 import apply_rotary_pos_emb
+                    qt, kt = apply_rotary_pos_emb(q.transpose(1, 2), k.transpose(1, 2), cos, sin)
+                    q, k = qt.transpose(1, 2), kt.transpose(1, 2)
 
             varlen_ctx = getattr(self._backbone_ref[0], "_varlen_ctx", None)
             if varlen_ctx is not None:
