@@ -9,6 +9,7 @@ from .norms import patch_norms
 from .gdn_conv import patch_gdn_conv
 from .full_attn import patch_full_attn
 from .fused_proj import patch_fused_projections
+from .varlen import patch_varlen
 
 
 @dataclass
@@ -19,6 +20,7 @@ class FastGlideConfig:
     fuse_gdn_conv: bool = True
     fuse_full_attn: bool = True
     fuse_projections: bool = True
+    enable_varlen: bool = True
     enable_cudnn_sdp: bool = False  # False on sm_86 (head_dim=256 unsupported); True on sm_120
     # Architecture-tuned Triton launch parameters
     rmsnorm_num_warps: int = 8
@@ -92,6 +94,8 @@ def apply_fast_glide(target: Any, config: FastGlideConfig | None = None) -> dict
             conv_num_warps=cfg.conv_num_warps,
             swiglu_block_n=cfg.swiglu_block_n,
         )
+    if cfg.enable_varlen:
+        report["varlen"] = patch_varlen(target)
     return report
 
 
