@@ -21,6 +21,7 @@ class FastGlideConfig:
     fuse_gdn_conv: bool = True
     fuse_full_attn: bool = True
     fuse_projections: bool = True
+    fuse_swiglu_gemm: bool = True
     enable_varlen: bool = True
     enable_cuda_graphs: bool = True
     enable_cudnn_sdp: bool = False  # False on sm_86 (head_dim=256 unsupported); True on sm_120
@@ -101,6 +102,8 @@ def apply_fast_glide(target: Any, config: FastGlideConfig | None = None) -> dict
             conv_block_d=cfg.conv_block_d,
             conv_num_warps=cfg.conv_num_warps,
             swiglu_block_n=cfg.swiglu_block_n,
+            arch=cfg.arch,
+            fuse_swiglu_gemm=cfg.fuse_swiglu_gemm,
         )
     if cfg.enable_varlen:
         report["varlen"] = patch_varlen(target)
