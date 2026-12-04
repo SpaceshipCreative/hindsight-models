@@ -6,9 +6,10 @@ Serving recipes, Dockerfiles, reproducible LoRA fine-tuning pipelines, and full 
 
 All fine-tuned repositories ship **drop-in merged `bfloat16` weights at the repo root** (for zero-overhead production serving) plus the **standalone PEFT LoRA adapter in `lora/`**:
 
-| Role | HuggingFace Model | Base Model | Serving Engine | VRAM | License |
+| Role | Model | Base Model | Serving Engine | VRAM | License |
 | :--- | :--- | :--- | :--- | :---: | :--- |
-| **Decision Engine** (`:8001`, **Recommended**) | [`SpaceshipCreative/GLiDE-2B-hindsight-v2`](https://huggingface.co/SpaceshipCreative/GLiDE-2B-hindsight-v2) | `fastino/GLiDE-2B` | `uvicorn glide.server:app` + FLA + `causal-conv1d` (`T=0.95`) | ~6.1 GiB | Fastino Community License |
+| **Decision Engine** (`:8001`, **Recommended**) | `GLiDE-2B-hindsight-v4` *(+ FastGlide Wins 1–13)* | `fastino/GLiDE-2B` | `uvicorn glide.server:app` + **FastGlide** (`T=1.0`, `λ=1.0`) | ~5.8 GiB | Fastino Community License |
+| **Decision Engine** *(v2 published)* | [`SpaceshipCreative/GLiDE-2B-hindsight-v2`](https://huggingface.co/SpaceshipCreative/GLiDE-2B-hindsight-v2) | `fastino/GLiDE-2B` | `uvicorn glide.server:app` + FLA + `causal-conv1d` (`T=0.95`) | ~6.1 GiB | Fastino Community License |
 | **Decision Engine** *(v1 archive)* | [`SpaceshipCreative/GLiDE-2B-hindsight-v1`](https://huggingface.co/SpaceshipCreative/GLiDE-2B-hindsight-v1) | `fastino/GLiDE-2B` | `uvicorn glide.server:app` + FLA + `causal-conv1d` | ~6.1 GiB | Fastino Community License |
 | **Embedding Engine** (`:8002`) | [`SpaceshipCreative/harrier-oss-v1-0.6b-hindsight-v1`](https://huggingface.co/SpaceshipCreative/harrier-oss-v1-0.6b-hindsight-v1) | `microsoft/harrier-oss-v1-0.6b` | HuggingFace TEI (`1.9.4`, unprefixed) | ~1.8 GiB | MIT |
 | **Reranker Engine** (`:8003`) | [`jinaai/jina-reranker-v3.5`](https://huggingface.co/jinaai/jina-reranker-v3.5) *(unmodified)* | `jinaai/jina-reranker-v3.5` | FastAPI Cohere-compatible wrapper (`[0, 1]` score clamp) | ~5.4 GiB | CC BY-NC 4.0 |
@@ -20,32 +21,38 @@ All fine-tuned repositories ship **drop-in merged `bfloat16` weights at the repo
 ```text
 .
 ├── serving/
-│   ├── docker-compose.yml            # Full 3-engine Hindsight stack (defaults to GLiDE-2B-hindsight-v2 + Harrier v1)
-│   ├── .env.example                  # Configurable bind host, model paths, VRAM caps, TEI image tag
+│   ├── docker-compose.yml            # Full 3-engine Hindsight stack (defaults to GLiDE-2B-hindsight-v4 + FastGlide + Harrier v1)
+│   ├── .env.example                  # Configurable bind host, model paths, FastGlide flags, VRAM caps, TEI image tag
 │   ├── glide/
-│   │   └── Dockerfile                # GLiDE-2B container: vLLM base + FLA 0.5.2 + sm_120 causal-conv1d
+│   │   ├── Dockerfile                # GLiDE-2B container: vLLM base + FLA 0.5.2 + causal-conv1d + FastGlide runtime hook
+│   │   └── fast_glide/               # 13-win custom Triton & inference engine (RMSNorm, conv1d+L2Norm, QK-norm+RoPE,
+│   │                                 # Layer-23 pruning, fused gate_up+SwiGLU GEMM, varlen cu_seqlens, shared-pool CUDA graphs)
 │   ├── jina-reranker/
 │   │   ├── Dockerfile                # Jina Reranker v3.5 container with CUDA_MEMORY_FRACTION cap
 │   │   └── server.py                 # Cohere /v1/rerank API with [0, 1] score clamp for Hindsight boosts
 │   └── glide-proxy/
 │       └── proxy.py                  # Optional /v1/systemone logging proxy for benchmark diagnostics
 ├── benchmarks/
-│   ├── eval_decision_suite.py        # All 8 Hindsight Models Decision columns (System One /v1/systemone)
+│   ├── eval_decision_suite.py        # Battery 1: All 8 Hindsight Models Decision columns (System One /v1/systemone)
+│   ├── eval_di_5area.py              # Battery 2: 11-benchmark 5-Area Decision Index 0.3 weighted proxy (2,200 Qs)
+│   ├── eval_ood_refresh.py           # Battery 3: Independent OOD 2WikiMultihopQA page-refresh benchmark (400 cases)
+│   ├── verify_glide_fast.py          # Strict bit-parity & latency verification harness for FastGlide kernels
 │   ├── eval_embed_mteb.py            # Unprefixed NanoBEIR, Belebele PT/ZH-TW, MIRACL (7 langs), MTEB Eng v2
 │   ├── eval_embed_long_memory.py     # Unprefixed LongEmbed (32K docs & needle/passkey), BEAM 100K/1M, LMEB (22 families)
-│   └── results/                      # Archived JSON benchmark outputs for GLiDE v1/v2 and Harrier v1
+│   └── results/                      # Archived JSON benchmark outputs (GLiDE Base/v1/v2/v3/v4, FastGlide, hs-decide-1-flash, Harrier v1)
 ├── glide-lora/
 │   ├── prompts.py                    # Verbatim Hindsight System One prompt builders (incl. COMPARE_INSTRUCTIONS)
 │   ├── build_public_datasets.py      # Train-split-only public data + base-GLiDE anchor replay
 │   ├── build_v2_additions.py         # v2 zero-overlap wiki additive page-impact, expanded keep_noul/compare/long-rank
+│   ├── build_v3_clean_public.py      # v3 clean-room public datasets with zero eval overlap
+│   ├── build_v4_dataset.py           # v4 balanced Hindsight + general DI preservation dataset
 │   ├── generate_synthetic_hindsight.py  # Synthetic rename/dependency/consolidation/timeline generator
-│   ├── combine_datasets.py
-│   ├── train_glide_lora.py           # 2-GPU DDP non-causal GLiDE-2B LoRA trainer (asymmetric gate + margin loss)
+│   ├── generate_v3_teacher_distill.py   # Multi-teacher soft-target distillation generator
+│   ├── combine_datasets.py / combine_v3_datasets.py
+│   ├── train_glide_lora.py           # 2-GPU DDP non-causal GLiDE-2B LoRA trainer (asymmetric gate + margin + KL anchor)
 │   ├── calibrate_temperature.py      # Post-hoc temperature scaling fitter on held-out dev split
-│   ├── merge_and_verify.py           # Merge LoRA -> drop-in GLiDE safetensors + temperature + logit parity check
-│   ├── eval_history.json             # v1 validation curve
-│   ├── eval_history_v2.json          # v2 validation curve
-│   └── temperature_calibration_v2.json
+│   ├── merge_and_verify.py           # Merge LoRA -> drop-in GLiDE safetensors + WiSE-FT + temperature + logit parity check
+│   └── eval_history{,_v2,_v4}.json   # Full held-out validation curves
 └── harrier-lora/
     ├── build_public_retrieval.py     # Train-split-only HotpotQA/SQuAD2 + 3K-token long-needle builder
     ├── generate_synthetic_retrieval.py  # Error-code, rare-surname, cause-chain, BEAM-chunk & multilingual
@@ -59,27 +66,53 @@ All fine-tuned repositories ship **drop-in merged `bfloat16` weights at the repo
 
 ## Benchmarks (`benchmarks.hindsight.ai/models` Suite)
 
-### 1. Decision Model — [`GLiDE-2B-hindsight-v2`](https://huggingface.co/SpaceshipCreative/GLiDE-2B-hindsight-v2) vs. `v1` vs. `hs-decide-1-flash`
+### 1. Decision Model — `GLiDE-2B-hindsight-v4` vs. `v2` vs. Base `GLiDE-2B` vs. `hs-decide-1-flash`
 
-Evaluated across all 8 columns from [`benchmarks.hindsight.ai/models/decision`](https://benchmarks.hindsight.ai/models/decision) using [`benchmarks/eval_decision_suite.py`](benchmarks/eval_decision_suite.py) (held-out validation/test splits only; zero training overlap):
+Evaluated across **all 4 verification batteries** (held-out validation/test splits only; zero training overlap; archived in [`benchmarks/results/`](benchmarks/results/)):
 
-| Benchmark Column | `hs-decide-1-flash` (0.8B) | `GLiDE-2B-hindsight-v1` | **`GLiDE-2B-hindsight-v2`** | `v2` vs `v1` | `v2` vs `hs-decide-1-flash` |
+#### Battery 1 — 8-Column Hindsight Decision Suite ([`eval_decision_suite.py`](benchmarks/eval_decision_suite.py))
+
+| Benchmark Column | `hs-decide-1-flash` (0.8B) | Base `GLiDE-2B` | `GLiDE-2B-hindsight-v2` | **`GLiDE-2B-hindsight-v4`** | **`v4 + FastGlide` (Wins 1–12)** |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **LoCoMo** (200 Qs, R@10 of ≤300) | `95.0` | `96.0` | **`96.5`** | `+0.5` | **+1.5** |
-| **LongMemEval** (40 Qs, R@10 of ≤300) | **`100.0`** | `97.5` | `97.5` *(39/40)* | `0.0` | `−2.5` |
-| **Wikipedia revisions** (400 held-out cases) | `96.2` | `85.8` | **`99.5`** | **+13.7** | **+3.3** |
-| **Refreshes skipped** (90 neg cases) | `90.0` | `98.9` | **`98.9`** | `0.0` | **+8.9** |
-| **New facts caught** (220 pos cases) | `97.3` | `81.8` | **`99.5`** | **+17.7** | **+2.2** |
-| **Dialogue NLI** (`verified_test`, 400 pairs) | `79.2` | `94.5` | **`94.8`** | `+0.3` | **+15.6** |
-| **Reflect: SQuAD 2.0 & HotpotQA** (400 Qs) | `67.8` | `86.8` | **`87.0`** | `+0.2` | **+19.2** |
-| **Decision Index** *(5-task 1K-Q probe)* | `42.6` *(full DI 0.3)* | `69.9` *(base: 69.3)* | **`68.3`** *(probe)* | `−1.6` | **+25.7** *(+18.0 vs base DI)* |
-| **Hindsight 7-Column Mean** | `89.4` | `91.6` | **`96.2`** | **+4.6** | **+6.8** |
-| **Overall 8-Column Mean** | `83.5` | `87.7` *(base DI)* / `88.9` *(probe)* | **`91.8`** *(base DI)* / **`92.8`** *(probe)* | **+4.1 / +3.9** | **+8.3 / +9.3** |
+| **LoCoMo** (200 Qs, R@10 of ≤300) | `95.0` | `95.5` | `96.5` | `96.0` | **`96.5`** *(1.72× faster)* |
+| **LongMemEval** (40 Qs, R@10 of ≤300) | **`100.0`** | `97.5` | `97.5` | `97.5` | **`97.5`** *(1.74× faster)* |
+| **Wikipedia revisions** (400 held-out cases) | `96.2` | `95.0` | `99.5` | **`96.5`** | **`96.5`** |
+| **Refreshes skipped** (90 neg cases) | `90.0` | `91.1` | `98.9` | **`97.8`** | **`97.8`** |
+| **New facts caught** (220 pos cases) | `97.3` | `97.7` | `99.5` | **`95.5`** | **`95.5`** |
+| **Dialogue NLI** (`verified_test`, 400 pairs) | `79.2` | `91.2` | `94.8` | **`94.2`** | **`94.0`** |
+| **Reflect: SQuAD 2.0 & HotpotQA** (400 Qs) | `67.8` | `67.5` | `87.0` | **`88.0`** | **`88.0`** |
+| **Decision Index** *(5-task 1K-Q probe)* | `42.6` *(full DI 0.3)* | `69.3` | `68.3` | **`69.7`** | **`69.6`** |
+| **Hindsight 7-Column Mean** | `89.4` | `92.2` | `96.2` | **`95.1`** | **`95.1`** *(0.0 delta)* |
+| **Overall 8-Column Mean** *(w/ probe)* | `83.5` | `89.4` | `92.8` | **`91.9`** | **`91.9`** *(0.0 delta)* |
 
-**Unseen Operational Stress Test (`GLiDE-2B-hindsight-v2`, merged drop-in, `T=0.95`):**
-- Alias-only follow-up (`Quartz` 503 outage on `billing-core` page): **`yes`** (`P=0.978`, `P(no)=0.003`)
-- Transitive upstream vendor deprecation (`PushGrid SDK` on `Q4 mobile launch`): **`depends`** (`P=0.978`, `P(no)=0.003`)
-- Hard same-org & same-domain negatives (WordPress/Fastly, HR dental, Snowflake vs PostgreSQL): **`no`** (`P=0.980–0.985`, 3/3 skipped)
+#### Batteries 2–4 — Generalization, OOD Page-Refresh & Operational Stress Tests
+
+| Battery / Metric | `hs-decide-1-flash` (0.8B) | Base `GLiDE-2B` | `GLiDE-2B-hindsight-v2` | **`GLiDE-2B-hindsight-v4`** | **`v4 + FastGlide`** |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Battery 2 — 5-Area DI 0.3 Proxy** (11 tasks, 2,200 Qs) | `41.28` | **`75.31`** | `72.22` | **`73.59`** | **`73.49`** *(26 s)* |
+| &emsp;Knowledge / Language / Retrieval / Tools / Arts | `28.1 / 30.0 / 96.1 / 31.3 / 13.1` | `56.6 / 65.4 / 97.6 / 89.3 / 79.4` | `53.2 / 61.6 / 97.0 / 85.3 / 74.4` | **`55.1 / 62.6 / 97.3 / 88.0 / 75.6`** | `55.0 / 62.5 / 97.3 / 88.0 / 75.6` |
+| **Battery 3 — OOD 2Wiki Refresh** (400 cases, caught/skipped) | `79.2%` (`75.0 / 83.5`) | `89.2%` (`96.5 / 82.0`) | `89.8%` (`91.0 / 88.5`) | **`92.0%`** (`88.0 / 96.0`) | **`91.8%`** (`87.5 / 96.0`, *12 s*) |
+| **Battery 4 — Unseen Ops Stress** (5 hard operational cases) | `4/5` *(missed `ops2_indirect_dep`)* | `4/5` | `5/5` | **`5/5`** | **`5/5`** |
+| **Battery 4 — Filler `noul`** (`'voila'` / `'Please continue'`) | `0.4422` / `0.1163` | — | — | **`0.0025` / `0.0053`** | **`0.0023` / `0.0056`** |
+| **Battery 4 — Pointwise LongMemEval** (40 Qs, R@1 / R@5 / R@10) | `60.0 / 92.5 / 97.5` *(9.5× sep)* | — | — | **`72.5 / 95.0 / 97.5`** *(160× sep)* | **`70.0 / 92.5 / 97.5`** *(181× sep)* |
+
+---
+
+### FastGlide — Native BF16 Kernel & Inference Engine Optimizations (`serving/glide/fast_glide/`)
+
+All 13 wins run on **unmodified native BF16 weights** (zero quantization, zero disk changes, opt-in via `GLIDE_FAST_KERNELS=1` with automatic `sm_86` / `sm_120` architecture detection):
+- **Wins 1–6:** Fused Triton `RMSNorm` (+residual) & `RMSNormGated` (`norms.py`); zero-transpose `[B, T, D]` `causal_conv1d (k=4) + SiLU + contiguous QKV split` (`gdn_conv.py`); `FLASH_ATTENTION` SDPA + in-place partial-RoPE `[0:64]` + strided sigmoid gate (`full_attn.py`); pre-concatenated `gate_up` / `in_proj_qkvzba` / `qkv_proj` + fused `a/b` gate (`fused_proj.py`); unpadded varlen `cu_seqlens` packing (`varlen.py`); shared-pool CUDA Graph capture (`cudagraphs.py`).
+- **Wins 7–13:** Cross-layer `residual + input_layernorm` chain fusion + IEEE RTNE rounding; Q/K L2Norm fused inside `gdn_conv` + fused `ab_gate_chunk_cumsum` + direct FLA forward dispatch (`−54` launches/fwd); fused strided Q/K `RMSNorm` + partial-RoPE (`−12` launches/fwd); mathematically exact **Layer-23 last-token pruning** (`forward_last_tokens`); custom Triton **fused `gate_up + SwiGLU` GEMM epilogue** (`100.00%` bit-exact vs `cuBLAS + SwiGLU`, `−18.5 GB` DRAM/fwd); bucketed **varlen CUDA Graphs** with precomputed `chunk_offsets`; and live **Blackwell `sm_120`** tile & GDDR7 tuning.
+
+| Workload | Ampere RTX 3090 (`sm_86`) Eager → FastGlide | Blackwell RTX PRO 6000 (`sm_120`) Eager → FastGlide |
+| :--- | :---: | :---: |
+| **`B=1, T=256`** | `53.62 ms → 10.40 ms` (**5.16×** `nsys` / **3.42×** wall) | `42.82 ms → 5.92 ms` (**7.23×**) |
+| **`B=1, T=1024`** | `58.78 ms → 36.64 ms` (**1.60×**) | `42.97 ms → 15.76 ms` (**2.73×**) |
+| **`B=1, T=4096`** | `230.42 ms → 137.78 ms` (**1.67×**) | `84.58 ms → 60.07 ms` (**1.41×**, `57.56 ms` steady CG) |
+| **`B=16, T=1024` (unpadded)** | `801.25 ms → 502.13 ms` (**1.60×**, `32.6K tok/s`, **99.9% GPU util**) | `330.15 ms → 236.62 ms` (**1.40×**, `69.2K tok/s`) |
+| **`B=16, T∈[128..1024]` (mixed varlen)** | `796.04 ms → 290.25 ms` (**2.74×**, `31.8K tok/s`) | `328.58 ms → 134.00 ms` (**2.45×**, `68.8K tok/s`) |
+| **`decide_batch(16)` (E2E real requests)** | `341.67 ms → 114.74 ms` (**2.98×**, **`139.4 req/s`**) | `117.99 ms → 54.32 ms` (**2.17×**, **`294.6 req/s`**) |
+| **Kernels / Forward** | `1,712 → 330` (**5.2× fewer launches**, **85.9% TC GEMMs**) | **84.4% TC GEMMs**, `16/16` (`100%`) real Hindsight parity |
 
 ---
 

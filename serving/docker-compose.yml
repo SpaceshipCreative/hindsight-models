@@ -17,12 +17,14 @@ services:
       - "127.0.0.1:8001:8001"
       - "${BIND_HOST:-127.0.0.1}:8001:8001"
     volumes:
-      - ${MODELS_DIR:-/opt/models}/${GLIDE_MODEL_DIR:-fastino/GLiDE-2B-hindsight-v2}:/model:ro
+      - ${MODELS_DIR:-/opt/models}/${GLIDE_MODEL_DIR:-fastino/GLiDE-2B-hindsight-v4}:/model:ro
     environment:
       - GLIDE_MODEL=/model
       - GLIDE_MODEL_NAME=glide-2b
       - GLIDE_MAX_BATCH=16
       - GLIDE_TOKEN_BUDGET=16384
+      - GLIDE_FAST_KERNELS=${GLIDE_FAST_KERNELS:-1}
+      - GLIDE_FAST_ARCH=${GLIDE_FAST_ARCH:-auto}
       - CUDA_MEMORY_FRACTION=${GLIDE_CUDA_MEMORY_FRACTION:-0.10}
       - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
     deploy:

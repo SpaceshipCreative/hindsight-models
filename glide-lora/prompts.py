@@ -253,3 +253,159 @@ def make_fact_change_noul(stored_fact: str, new_fact: str) -> tuple[dict[str, An
         },
     }
     return state, question
+
+
+# ---------------------------------------------------------------------------
+# 6. Honcho Multi-Peer Memory Prompts (Ingestion, Dreaming, Peer Cards, Dialectic)
+# ---------------------------------------------------------------------------
+PEER_ATTRIBUTION_INSTRUCTIONS = (
+    "In this multi-party conversation turn, who (if anyone) does the turn reveal durable, "
+    "reusable knowledge about (a lasting preference, skill, role, constraint, goal, or standing "
+    "commitment)? Choose `ephemeral_chatter` if the turn is passing talk, a momentary status, "
+    "a hypothetical, or routine task glue with no lasting peer signal."
+)
+
+PEER_ATTRIBUTION_OPTIONS: dict[str, str] = {
+    "speaker_durable": (
+        "Reveals a durable trait, preference, expertise level, goal, or constraint about the speaker"
+    ),
+    "addressee_durable": (
+        "Reveals or confirms a durable trait, preference, role, or constraint about the addressee"
+    ),
+    "third_party_or_project": (
+        "Reveals durable knowledge primarily about another named peer, team, or project (not the speaker or addressee)"
+    ),
+    "relationship_dynamic": (
+        "Reveals a lasting shared commitment, working norm, or standing dynamic between peers"
+    ),
+    "ephemeral_chatter": (
+        "Passing chatter, greeting, momentary activity, or one-off task phrasing with no lasting peer signal"
+    ),
+}
+
+
+def make_peer_attribution(
+    speaker: str,
+    addressee: str,
+    turn: str,
+    peers: list[str] | None = None,
+    context: str = "",
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    state: dict[str, Any] = {
+        "speaker": speaker,
+        "addressee": addressee,
+        "turn": turn,
+    }
+    if peers:
+        state["known_peers"] = list(peers)
+    if context:
+        state["recent_context"] = context
+    question = {
+        "type": "choice",
+        "instructions": PEER_ATTRIBUTION_INSTRUCTIONS,
+        "criteria": dict(PEER_ATTRIBUTION_OPTIONS),
+    }
+    return state, question
+
+
+DREAM_VERIFY_INSTRUCTIONS = (
+    "Judge how strongly the explicit observations about this peer support the candidate "
+    "conclusion. Penalize unsupported psychological leaps, stereotypes, or claims that "
+    "contradict a newer observation."
+)
+
+DREAM_VERIFY_LEVELS: list[str] = [
+    "Contradicted by the observations (or overturned by a newer observation)",
+    "Unsupported overreach or speculation not warranted by the observations",
+    "Weakly implied: a plausible tentative hypothesis, but missing direct confirmation",
+    "Directly and strongly supported by the observations",
+]
+
+
+def make_dream_verify(
+    peer: str,
+    observations: list[str],
+    candidate_conclusion: str,
+) -> tuple[str, dict[str, Any]]:
+    obs_block = "\n".join(f"- {o}" for o in observations)
+    state = (
+        f"Peer: {peer}\n\n"
+        f"Explicit observations:\n{obs_block}\n\n"
+        f"Candidate conclusion:\n{candidate_conclusion}"
+    )
+    question = {
+        "type": "score",
+        "instructions": DREAM_VERIFY_INSTRUCTIONS,
+        "criteria": list(DREAM_VERIFY_LEVELS),
+    }
+    return state, question
+
+
+PEER_CARD_IMPACT_INSTRUCTIONS = (
+    "Does the new observation update, refine, contradict, or materially bear on this peer's "
+    "profile card (their preferences, skills, communication style, constraints, goals, or a "
+    "project/team/system they directly rely on)? Answer `no` only when it adds no lasting "
+    "change to how this peer should be modeled."
+)
+
+
+def make_peer_card_impact(
+    peer: str,
+    peer_card: str,
+    new_observation: str,
+) -> tuple[str, dict[str, Any]]:
+    state = (
+        f"Peer: {peer}\n\n"
+        f"New observation: {new_observation}\n\n"
+        f"Current peer card:\n{peer_card}"
+    )
+    question = {
+        "type": "choice",
+        "instructions": PEER_CARD_IMPACT_INSTRUCTIONS,
+        "criteria": dict(PAGE_IMPACT_OPTIONS),
+    }
+    return state, question
+
+
+DIALECTIC_SUFFICIENCY_INSTRUCTIONS = (
+    "Do the retrieved conclusions and observations about this peer give enough grounded context "
+    "to answer the dialectic question accurately? Judge only what is stated, not guesswork."
+)
+
+DIALECTIC_RANK_INSTRUCTIONS_PREFIX = (
+    "Which peer observation or conclusion best answers the dialectic question: "
+)
+
+
+def make_dialectic_sufficiency(
+    peer: str,
+    query: str,
+    conclusions: list[str],
+    observations: list[str] | None = None,
+) -> tuple[str, dict[str, Any]]:
+    parts = [f"Peer: {peer}", f"Dialectic question: {query}"]
+    if conclusions:
+        parts.append("Peer conclusions:\n" + "\n".join(f"- {c}" for c in conclusions))
+    if observations:
+        parts.append("Supporting observations:\n" + "\n".join(f"- {o}" for o in observations))
+    state = "\n\n".join(parts)
+    question = {
+        "type": "score",
+        "instructions": DIALECTIC_SUFFICIENCY_INSTRUCTIONS,
+        "criteria": list(SUFFICIENCY_LEVELS),
+    }
+    return state, question
+
+
+def make_dialectic_rank(
+    peer: str,
+    query: str,
+    candidates: list[str],
+) -> tuple[str, dict[str, Any]]:
+    state = f"Peer: {peer}\nDialectic question: {query}"
+    question = {
+        "type": "choice",
+        "instructions": f"{DIALECTIC_RANK_INSTRUCTIONS_PREFIX}{query}",
+        "criteria": {f"c{i}": text for i, text in enumerate(candidates)},
+    }
+    return state, question

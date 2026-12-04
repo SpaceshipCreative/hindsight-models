@@ -1,0 +1,41 @@
+{
+  "model": "GLiDE-2B-hindsight-v4",
+  "ops_pass": 5,
+  "ops_total": 5,
+  "ops_details": {
+    "ops1_rename": {
+      "pass": true,
+      "detail": "choice=yes p_no=0.0019"
+    },
+    "ops2_indirect_dep": {
+      "pass": true,
+      "detail": "choice=depends p_no=0.0033"
+    },
+    "ops3_unrelated": {
+      "pass": true,
+      "detail": "choice=no p_no=0.9911"
+    },
+    "ops4_partial_suff": {
+      "pass": true,
+      "detail": "score=1 exp=0.963"
+    },
+    "ops5_contradict_triage": {
+      "pass": true,
+      "detail": "choice=changes conf=0.979"
+    }
+  },
+  "filler_noul": {
+    "voila": 0.002482,
+    "Please continue": 0.005343,
+    "Thanks!": 0.001472,
+    "Sounds good, let me know.": 0.00161
+  },
+  "longmemeval_pointwise_r1": 72.5,
+  "longmemeval_pointwise_r5": 95.0,
+  "longmemeval_pointwise_r10": 97.5,
+  "pos_noul_median": 0.2256,
+  "pos_noul_mean": 0.4253,
+  "neg_noul_median": 0.001405,
+  "neg_noul_mean": 0.00396,
+  "neg_noul_min": 0.000555
+}

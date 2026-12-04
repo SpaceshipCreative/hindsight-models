@@ -16,6 +16,7 @@ import json
 import math
 import os
 import random
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -89,6 +90,7 @@ def render_example(
     max_len: int,
     rng: random.Random | None = None,
     is_train: bool = True,
+    consistency_prob: float = 0.0,
 ) -> dict[str, Any] | None:
     """Render one dataset example into token IDs + aligned label/target_probs."""
     q = dict(ex["question"])
@@ -129,22 +131,47 @@ def render_example(
                 no_idx = idx
                 break
 
-    text = prompter.text(ex["state"], q, opts)
-    ids = tokenizer.encode(text, add_special_tokens=False)
-    if len(ids) > max_len:
-        # Preserve the prompt tail (Question + Options + Answer: () by truncating the middle of the context
-        tail_keep = min(len(ids), max_len // 2)
-        head_keep = max_len - tail_keep
-        ids = ids[:head_keep] + ids[-tail_keep:]
+    def encode_opts(cur_opts: list[tuple[str, str]]) -> list[int]:
+        txt = prompter.text(ex["state"], q, cur_opts)
+        t_ids = tokenizer.encode(txt, add_special_tokens=False)
+        if len(t_ids) > max_len:
+            tail_keep = min(len(t_ids), max_len // 2)
+            head_keep = max_len - tail_keep
+            t_ids = t_ids[:head_keep] + t_ids[-tail_keep:]
+        return t_ids
+
+    ids = encode_opts(opts)
+
+    # Optional second permuted view for symmetric option-order consistency regularization
+    perm_ids = None
+    perm_order = None
+    if (
+        is_train
+        and rng is not None
+        and consistency_prob > 0.0
+        and qtype == "choice"
+        and shuffle_flag
+        and 2 <= n_opts <= 16
+        and len(ids) <= max_len // 2
+        and rng.random() < consistency_prob
+    ):
+        p2 = list(range(n_opts))
+        rng.shuffle(p2)
+        if p2 != list(range(n_opts)):
+            perm_ids = encode_opts([opts[i] for i in p2])
+            perm_order = p2  # perm_opts[j] == opts[p2[j]]
 
     return {
         "input_ids": ids,
+        "perm_ids": perm_ids,
+        "perm_order": perm_order,
         "n_opts": n_opts,
         "qtype": qtype,
         "task": ex.get("task", "unknown"),
         "label": int(label) if label is not None else None,
         "positive_indices": [int(i) for i in pos_indices] if pos_indices is not None else None,
         "target_probs": [float(p) for p in target_probs] if target_probs is not None else None,
+        "council_jsd": float(ex["council_jsd"]) if ex.get("council_jsd") is not None else None,
         "weight": float(ex.get("weight", 1.0)),
         "no_idx": no_idx,
     }
@@ -155,34 +182,47 @@ def compute_sample_loss(
     item: dict[str, Any],
     temperature: float = 1.0,
     label_smoothing: float = 0.02,
+    noul_label_smoothing: float | None = None,
     ordinal_alpha: float = 0.20,
     impact_gate_weight: float = 0.25,
     impact_fn_weight: float = 1.0,
     impact_margin_weight: float = 0.0,
+    skew_kl_alpha: float = 0.0,
+    brier_weight: float = 0.0,
+    jsd_beta: float = 0.0,
 ) -> torch.Tensor:
     n_opts = item["n_opts"]
     logits = logits_full[:n_opts].float() / temperature
     log_probs = F.log_softmax(logits, dim=-1)
     probs = log_probs.exp()
+    ls = (noul_label_smoothing if (noul_label_smoothing is not None and item["qtype"] == "noul") else label_smoothing)
+    brier_target: torch.Tensor | None = None
 
-    # 1. Soft teacher / anchor replay distillation
+    # 1. Soft teacher / anchor replay distillation (Forward KL or DistiLLM Skew-KL, arXiv:2402.03898)
     if item["target_probs"] is not None:
         q = torch.tensor(item["target_probs"], device=logits.device, dtype=torch.float32)
         q = q.clamp(min=1e-8)
         q = q / q.sum()
-        loss = F.kl_div(log_probs, q, reduction="sum")
+        brier_target = q
+        if 0.0 < skew_kl_alpha < 1.0:
+            mix = (skew_kl_alpha * q + (1.0 - skew_kl_alpha) * probs).clamp(min=1e-8)
+            kl_val = (q * (torch.log(q) - torch.log(mix))).sum() / (1.0 - skew_kl_alpha)
+        else:
+            kl_val = F.kl_div(log_probs, q, reduction="sum")
+        loss = kl_val
         if item["label"] is not None:
             # Blend 70% teacher soft KL + 30% hard CE when both are present
             y = torch.tensor(item["label"], device=logits.device, dtype=torch.long)
-            ce = F.cross_entropy(logits.unsqueeze(0), y.unsqueeze(0), label_smoothing=label_smoothing)
+            ce = F.cross_entropy(logits.unsqueeze(0), y.unsqueeze(0), label_smoothing=ls)
             loss = 0.7 * loss + 0.3 * ce
-    # 2. Ordinal score loss (sufficient 0/1/2, depth 0..5)
+    # 2. Ordinal score loss (sufficient 0/1/2, depth 0..5, dream_verify 0..3)
     elif item["qtype"] == "score" and item["label"] is not None:
         y_int = item["label"]
         ks = torch.arange(n_opts, device=logits.device, dtype=torch.float32)
         ord_kernel = torch.softmax(-torch.abs(ks - float(y_int)) / 0.65, dim=-1)
         one_hot = F.one_hot(torch.tensor(y_int, device=logits.device), num_classes=n_opts).float()
         soft_target = (1.0 - ordinal_alpha) * one_hot + ordinal_alpha * ord_kernel
+        brier_target = one_hot
         kl_loss = -(soft_target * log_probs).sum()
         expected = (probs * ks).sum()
         mse_loss = F.mse_loss(expected, torch.tensor(float(y_int), device=logits.device))
@@ -190,18 +230,24 @@ def compute_sample_loss(
     # 3. Multi-positive choice (e.g. rank with multiple supporting candidates)
     elif item["positive_indices"]:
         pos = item["positive_indices"]
-        target = torch.full((n_opts,), label_smoothing / max(1, n_opts - len(pos)), device=logits.device)
-        pos_mass = (1.0 - label_smoothing) / len(pos)
+        target = torch.full((n_opts,), ls / max(1, n_opts - len(pos)), device=logits.device)
+        pos_mass = (1.0 - ls) / len(pos)
         for idx in pos:
             target[idx] = pos_mass
         target = target / target.sum()
+        brier_target = target
         loss = -(target * log_probs).sum()
-    # 4. Standard single-label choice / noul with light label smoothing
+    # 4. Standard single-label choice / noul with per-head label smoothing
     else:
         y = torch.tensor(item["label"], device=logits.device, dtype=torch.long)
-        loss = F.cross_entropy(logits.unsqueeze(0), y.unsqueeze(0), label_smoothing=label_smoothing)
+        brier_target = F.one_hot(y, num_classes=n_opts).float()
+        loss = F.cross_entropy(logits.unsqueeze(0), y.unsqueeze(0), label_smoothing=ls)
 
-    # Auxiliary binary keep/skip gate loss for Hindsight page_impact (keep iff choice != "no")
+    # Proper-scoring calibration auxiliary loss (Brier score, arXiv:2611.11480)
+    if brier_weight > 0.0 and brier_target is not None:
+        loss = loss + brier_weight * torch.sum((probs - brier_target) ** 2)
+
+    # Auxiliary binary keep/skip gate loss for Hindsight page_impact & Honcho impact_peer_card
     if item["no_idx"] is not None and item["label"] is not None and impact_gate_weight > 0:
         p_no = probs[item["no_idx"]].clamp(1e-6, 1.0 - 1e-6)
         p_keep = (1.0 - p_no).clamp(1e-6, 1.0 - 1e-6)
@@ -215,7 +261,12 @@ def compute_sample_loss(
             margin_loss = F.softplus(0.5 - (best_keep_logit - logits[item["no_idx"]]))
             loss = loss + impact_margin_weight * margin_loss
 
-    return loss * item["weight"]
+    # Uncertainty-weighted multi-teacher distillation (arXiv:2605.04078 / UIKD)
+    sample_weight = item["weight"]
+    if jsd_beta > 0.0 and item.get("council_jsd") is not None:
+        sample_weight = sample_weight * max(0.15, math.exp(-jsd_beta * float(item["council_jsd"])))
+
+    return loss * sample_weight
 
 
 @torch.no_grad()
@@ -380,18 +431,28 @@ def main() -> None:
     p.add_argument("--lora-r", type=int, default=16)
     p.add_argument("--lora-alpha", type=int, default=32)
     p.add_argument("--lora-dropout", type=float, default=0.05)
+    p.add_argument("--use-rslora", action="store_true")
+    p.add_argument("--use-dora", action="store_true", help="Enable Weight-Decomposed LoRA (DoRA, arXiv:2402.09353)")
     p.add_argument("--max-len", type=int, default=4096)
     p.add_argument("--max-batch-tokens", type=int, default=4096, help="Max padded tokens per micro-batch per GPU")
     p.add_argument("--max-micro-batch", type=int, default=4)
     p.add_argument("--grad-accum", type=int, default=8)
     p.add_argument("--max-grad-norm", type=float, default=1.0)
     p.add_argument("--eval-every-steps", type=int, default=100)
+    p.add_argument("--keep-last-k-ckpts", type=int, default=0, help="Keep rolling last K eval adapters in soup_ckpts/ for checkpoint averaging (arXiv:2611.26509)")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--skip-baseline-eval", action="store_true")
     p.add_argument("--label-smoothing", type=float, default=0.02)
+    p.add_argument("--noul-label-smoothing", type=float, default=None, help="Optional separate label smoothing for binary noul tasks (e.g. 0.0)")
+    p.add_argument("--skew-kl-alpha", type=float, default=0.0, help="DistiLLM Skew-KL alpha in (0, 1) for soft-target distillation (e.g. 0.15; arXiv:2402.03898)")
+    p.add_argument("--brier-weight", type=float, default=0.0, help="Proper-scoring Brier calibration loss weight (e.g. 0.25; arXiv:2611.11480)")
+    p.add_argument("--jsd-beta", type=float, default=0.0, help="Uncertainty weighting exp(-beta * council_jsd) for multi-teacher distillation (e.g. 2.0; arXiv:2605.04078)")
     p.add_argument("--impact-gate-weight", type=float, default=0.25)
     p.add_argument("--impact-fn-weight", type=float, default=1.0)
     p.add_argument("--impact-margin-weight", type=float, default=0.0)
+    p.add_argument("--keep-pairwise-weight", type=float, default=0.0, help="In-batch pairwise logit margin weight for keep_noul positives vs negatives")
+    p.add_argument("--consistency-weight", type=float, default=0.0, help="Symmetric KL weight for option-order permutation consistency")
+    p.add_argument("--consistency-prob", type=float, default=0.25, help="Fraction of choice items to pair with a permuted view when consistency-weight > 0")
     args = p.parse_args()
 
     rank, world_size, local_rank = setup_distributed()
@@ -420,13 +481,17 @@ def main() -> None:
     for param in network.parameters():
         param.requires_grad = False
 
-    lora_cfg = LoraConfig(
+    lora_kwargs: dict[str, Any] = dict(
         r=args.lora_r,
         lora_alpha=args.lora_alpha,
         lora_dropout=args.lora_dropout,
+        use_rslora=args.use_rslora,
         bias="none",
         target_modules=GLIDE_LORA_TARGETS,
     )
+    if args.use_dora:
+        lora_kwargs["use_dora"] = True
+    lora_cfg = LoraConfig(**lora_kwargs)
     network.backbone = get_peft_model(network.backbone, lora_cfg)
     network.backbone.enable_input_require_grads()
     network.backbone.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
@@ -502,13 +567,29 @@ def main() -> None:
         )
 
     global_step = 0
+    soup_ckpts: list[Path] = []
     optimizer.zero_grad(set_to_none=True)
+
+    def _save_soup_ckpt(tag: str) -> None:
+        if args.keep_last_k_ckpts <= 0:
+            return
+        soup_root = out_dir / "soup_ckpts"
+        soup_root.mkdir(parents=True, exist_ok=True)
+        ckpt_path = soup_root / tag
+        network.backbone.save_pretrained(ckpt_path)
+        soup_ckpts.append(ckpt_path)
+        while len(soup_ckpts) > args.keep_last_k_ckpts:
+            old = soup_ckpts.pop(0)
+            if old.exists():
+                shutil.rmtree(old, ignore_errors=True)
+        print(f"  -> Saved soup checkpoint {ckpt_path} (keeping {len(soup_ckpts)}/{args.keep_last_k_ckpts})", flush=True)
 
     for epoch in range(1, args.epochs + 1):
         rng_ep = random.Random(args.seed + epoch * 1009)
+        cons_p = args.consistency_prob if args.consistency_weight > 0 else 0.0
         rendered = [
             r for ex in train_rows
-            if (r := render_example(ex, prompter, tokenizer, options_for, args.max_len, rng_ep, True)) is not None
+            if (r := render_example(ex, prompter, tokenizer, options_for, args.max_len, rng_ep, True, consistency_prob=cons_p)) is not None
         ]
         # Deterministic shard across ranks
         rng_ep.shuffle(rendered)
@@ -523,7 +604,16 @@ def main() -> None:
         t_start = time.time()
 
         for b_idx, batch in enumerate(my_batches, start=1):
-            x, m = left_pad([b["input_ids"] for b in batch], pad_id, device)
+            # Pack main items + any consistency-permuted views into ONE DDP-safe forward tensor
+            seq_list = [b["input_ids"] for b in batch]
+            perm_map: list[tuple[int, int]] = []  # (orig_row_idx, perm_row_idx)
+            if args.consistency_weight > 0:
+                for orig_k, b in enumerate(batch):
+                    if b.get("perm_ids") is not None:
+                        perm_map.append((orig_k, len(seq_list)))
+                        seq_list.append(b["perm_ids"])
+
+            x, m = left_pad(seq_list, pad_id, device)
             is_sync_step = (b_idx % args.grad_accum == 0) or (b_idx == len(my_batches))
             sync_ctx = model_for_train.no_sync() if (world_size > 1 and not is_sync_step) else torch.enable_grad()
 
@@ -536,13 +626,53 @@ def main() -> None:
                             item,
                             temperature=temperature,
                             label_smoothing=args.label_smoothing,
+                            noul_label_smoothing=args.noul_label_smoothing,
                             impact_gate_weight=args.impact_gate_weight,
                             impact_fn_weight=args.impact_fn_weight,
                             impact_margin_weight=args.impact_margin_weight,
+                            skew_kl_alpha=args.skew_kl_alpha,
+                            brier_weight=args.brier_weight,
+                            jsd_beta=args.jsd_beta,
                         )
                         for k, item in enumerate(batch)
                     ]
                     batch_loss = torch.stack(losses).mean()
+
+                    # Optional in-batch pairwise logit margin for keep_noul positives vs negatives
+                    if args.keep_pairwise_weight > 0:
+                        pos_margins, neg_margins = [], []
+                        for k, item in enumerate(batch):
+                            if item["qtype"] == "noul" and str(item["task"]).startswith("keep_noul") and item["label"] is not None:
+                                z = out[k, :2].float() / temperature
+                                margin = z[0] - z[1]
+                                if item["label"] == 0:
+                                    pos_margins.append(margin)
+                                else:
+                                    neg_margins.append(margin)
+                        if pos_margins and neg_margins:
+                            mp = torch.stack(pos_margins).mean()
+                            mn = torch.stack(neg_margins).mean()
+                            batch_loss = batch_loss + args.keep_pairwise_weight * F.softplus(1.5 - (mp - mn))
+
+                    # Optional symmetric option-order consistency KL
+                    if args.consistency_weight > 0 and perm_map:
+                        cons_losses = []
+                        for orig_k, perm_k in perm_map:
+                            item = batch[orig_k]
+                            n_o = item["n_opts"]
+                            z1 = out[orig_k, :n_o].float() / temperature
+                            z2_perm = out[perm_k, :n_o].float() / temperature
+                            # Re-index z2_perm back to canonical order: perm_order[j] == orig_idx
+                            inv_idx = [0] * n_o
+                            for j_new, orig_i in enumerate(item["perm_order"]):
+                                inv_idx[orig_i] = j_new
+                            z2 = z2_perm[torch.tensor(inv_idx, device=z1.device, dtype=torch.long)]
+                            lp1, lp2 = F.log_softmax(z1, dim=-1), F.log_softmax(z2, dim=-1)
+                            p1, p2 = lp1.exp().detach(), lp2.exp().detach()
+                            sym_kl = 0.5 * (F.kl_div(lp2, p1, reduction="sum") + F.kl_div(lp1, p2, reduction="sum"))
+                            cons_losses.append(sym_kl)
+                        batch_loss = batch_loss + args.consistency_weight * torch.stack(cons_losses).mean()
+
                     scaled_loss = batch_loss / args.grad_accum
                 scaled_loss.backward()
 
@@ -586,6 +716,7 @@ def main() -> None:
                             best_score = score
                             network.backbone.save_pretrained(out_dir / "best_adapter")
                             print(f"  -> Saved new best adapter (score={score:.2f})", flush=True)
+                        _save_soup_ckpt(f"step_{global_step:06d}")
                     if world_size > 1:
                         dist.barrier()
                     model_for_train.train()
@@ -607,6 +738,7 @@ def main() -> None:
                 best_score = score
                 network.backbone.save_pretrained(out_dir / "best_adapter")
                 print(f"  -> Saved new best adapter (score={score:.2f})", flush=True)
+            _save_soup_ckpt(f"epoch_{epoch}_step_{global_step:06d}")
         if world_size > 1:
             dist.barrier()
 

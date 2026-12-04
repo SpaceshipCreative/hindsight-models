@@ -1,9 +1,16 @@
-"""Merge a trained GLiDE-2B LoRA adapter into a drop-in GLiDE checkpoint and verify logit parity."""
+"""Merge one or more trained GLiDE-2B LoRA/DoRA adapters into a drop-in GLiDE checkpoint.
+
+Supports:
+- Single adapter merge (backwards compatible via `--adapter-dir`)
+- Multi-adapter Checkpoint Souping (SWA / GLiDE arXiv:2611.26509) via `--adapter-dirs ... --merge-method soup`
+- Multi-adapter TIES-Merging (arXiv:2306.17081) via `--adapter-dirs ... --merge-method ties --ties-density 0.5`
+- WiSE-FT base interpolation (arXiv:2109.01903) via `--wise-alpha 0.7` (`W = W_base + alpha * delta`)
+- Optional calibrated temperature override + full drop-in reload logit parity verification.
+"""
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import shutil
 import sys
 from pathlib import Path
@@ -13,31 +20,79 @@ from peft import PeftModel
 from safetensors.torch import save_file
 
 
-def main() -> None:
-    p = argparse.ArgumentParser(description="Merge GLiDE-2B LoRA adapter into a standalone GLiDE directory")
-    p.add_argument("--base-model-dir", required=True)
-    p.add_argument("--adapter-dir", required=True)
-    p.add_argument("--output-dir", required=True)
-    p.add_argument("--device", default="cuda:0")
-    p.add_argument("--temperature", type=float, default=None, help="Optional calibrated temperature to write into decision_config.json")
-    args = p.parse_args()
+def _ties_merge_deltas(
+    deltas: list[torch.Tensor],
+    weights: list[float],
+    density: float,
+) -> torch.Tensor:
+    """TIES-Merging (Trim -> Elect Sign -> Disjoint Weighted Mean) for one tensor."""
+    trimmed = []
+    for d in deltas:
+        if 0.0 < density < 1.0 and d.numel() > 1:
+            k = max(1, int(round(d.numel() * density)))
+            flat = d.abs().view(-1)
+            if k < flat.numel():
+                thresh = torch.kthvalue(flat, flat.numel() - k + 1).values
+                d_trim = torch.where(d.abs() >= thresh, d, torch.zeros_like(d))
+            else:
+                d_trim = d
+        else:
+            d_trim = d
+        trimmed.append(d_trim)
 
-    base_dir = Path(args.base_model_dir).resolve()
-    out_dir = Path(args.output_dir).resolve()
-    out_dir.mkdir(parents=True, exist_ok=True)
+    weighted_sum = torch.zeros_like(trimmed[0])
+    for d_t, w in zip(trimmed, weights):
+        weighted_sum = weighted_sum + w * d_t
+    elected_sign = torch.sign(weighted_sum)
 
-    sys.path.insert(0, str(base_dir))
-    from glide.model import Glide, LM_PREFIX
+    num = torch.zeros_like(trimmed[0])
+    den = torch.zeros_like(trimmed[0])
+    for d_t, w in zip(trimmed, weights):
+        agree = (torch.sign(d_t) == elected_sign) & (d_t != 0)
+        num = num + torch.where(agree, w * d_t, torch.zeros_like(d_t))
+        den = den + torch.where(agree, torch.full_like(d_t, w), torch.zeros_like(d_t))
 
-    print(f"[merge] Loading base GLiDE from {base_dir}...", flush=True)
-    glide_obj = Glide.from_pretrained(str(base_dir), device=args.device, dtype=torch.bfloat16, vision=False)
+    return torch.where(den > 0, num / den.clamp(min=1e-8), torch.zeros_like(num))
 
-    print(f"[merge] Loading LoRA adapter from {args.adapter_dir}...", flush=True)
-    glide_obj.network.backbone = PeftModel.from_pretrained(glide_obj.network.backbone, args.adapter_dir)
-    glide_obj.network.eval()
 
-    # Grab reference logits BEFORE merging
-    test_cases = [
+def _merge_delta_dicts(
+    base_sd: dict[str, torch.Tensor],
+    delta_list: list[dict[str, torch.Tensor]],
+    weights: list[float],
+    method: str,
+    ties_density: float,
+    wise_alpha: float,
+) -> dict[str, torch.Tensor]:
+    """Combine adapter delta dicts via soup or TIES and apply WiSE-FT interpolation."""
+    w_sum = sum(weights)
+    norm_w = [w / w_sum for w in weights]
+    merged: dict[str, torch.Tensor] = {}
+
+    for k, base_t in base_sd.items():
+        if not base_t.is_floating_point():
+            merged[k] = base_t.clone()
+            continue
+        k_deltas = [d[k] for d in delta_list if k in d]
+        if not k_deltas:
+            merged[k] = base_t.clone()
+            continue
+
+        if len(k_deltas) == 1:
+            comb_delta = k_deltas[0]
+        elif method == "ties":
+            comb_delta = _ties_merge_deltas(k_deltas, norm_w, density=ties_density)
+        else:
+            comb_delta = torch.zeros_like(k_deltas[0])
+            for d_t, w in zip(k_deltas, norm_w):
+                comb_delta = comb_delta + w * d_t
+
+        merged[k] = (base_t.float() + wise_alpha * comb_delta).to(dtype=torch.bfloat16).contiguous()
+
+    return merged
+
+
+def _build_test_cases() -> list[tuple[str, dict]]:
+    return [
         (
             "Page topic: payments-api service architecture\n\n"
             "New memory: As of May 2026, the payments-api service has been renamed to checkout-core and moved to port 9090.\n\n"
@@ -81,21 +136,109 @@ def main() -> None:
         ),
     ]
 
-    ref_results = [glide_obj.decide(state=s, questions=q) for s, q in test_cases]
-    print("[merge] Merging LoRA weights into backbone...", flush=True)
-    merged_backbone = glide_obj.network.backbone.merge_and_unload()
 
-    # Verify post-merge in-memory matches pre-merge
-    glide_obj.network.backbone = merged_backbone
-    inmem_results = [glide_obj.decide(state=s, questions=q) for s, q in test_cases]
+def main() -> None:
+    p = argparse.ArgumentParser(description="Merge GLiDE-2B LoRA/DoRA adapter(s) into a standalone GLiDE directory")
+    p.add_argument("--base-model-dir", required=True)
+    p.add_argument("--adapter-dir", default=None, help="Single adapter directory (backwards compatible)")
+    p.add_argument("--adapter-dirs", nargs="+", default=None, help="Multiple adapter dirs for checkpoint souping or TIES-Merging")
+    p.add_argument("--adapter-weights", nargs="+", type=float, default=None, help="Optional per-adapter weights matching --adapter-dirs")
+    p.add_argument("--merge-method", choices=["soup", "ties"], default="soup", help="Multi-adapter merge algorithm")
+    p.add_argument("--ties-density", type=float, default=0.5, help="Fraction of top-|delta| entries kept per tensor in TIES-Merging")
+    p.add_argument("--wise-alpha", type=float, default=1.0, help="WiSE-FT base interpolation weight (1.0 = full adapter, 0.5 = 50/50 base+adapter)")
+    p.add_argument("--output-dir", required=True)
+    p.add_argument("--device", default="cuda:0")
+    p.add_argument("--temperature", type=float, default=None, help="Optional calibrated temperature to write into decision_config.json")
+    args = p.parse_args()
 
-    # Export backbone weights with exact `model.language_model.*` prefix expected by glide/model.py
-    state_dict = {}
-    for k, v in merged_backbone.state_dict().items():
-        # Skip rotary buffers if present (glide restores them dynamically via _restore_rotary)
-        if k.endswith(".inv_freq") or k.endswith(".original_inv_freq"):
-            continue
-        state_dict[LM_PREFIX + k] = v.detach().to("cpu", dtype=torch.bfloat16).contiguous()
+    adapters: list[str] = []
+    if args.adapter_dirs:
+        adapters.extend(args.adapter_dirs)
+    elif args.adapter_dir:
+        adapters.append(args.adapter_dir)
+    else:
+        p.error("Provide either --adapter-dir or --adapter-dirs")
+
+    if args.adapter_weights is not None:
+        if len(args.adapter_weights) != len(adapters):
+            p.error("--adapter-weights length must match number of adapters")
+        weights = list(args.adapter_weights)
+    else:
+        weights = [1.0] * len(adapters)
+
+    base_dir = Path(args.base_model_dir).resolve()
+    out_dir = Path(args.output_dir).resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    sys.path.insert(0, str(base_dir))
+    from glide.model import Glide, LM_PREFIX
+
+    test_cases = _build_test_cases()
+
+    if len(adapters) == 1 and abs(args.wise_alpha - 1.0) < 1e-9:
+        # Fast exact single-adapter path (matches legacy behavior)
+        print(f"[merge] Loading base GLiDE from {base_dir}...", flush=True)
+        glide_obj = Glide.from_pretrained(str(base_dir), device=args.device, dtype=torch.bfloat16, vision=False)
+        print(f"[merge] Loading LoRA adapter from {adapters[0]}...", flush=True)
+        glide_obj.network.backbone = PeftModel.from_pretrained(glide_obj.network.backbone, adapters[0])
+        glide_obj.network.eval()
+        ref_results = [glide_obj.decide(state=s, questions=q) for s, q in test_cases]
+        print("[merge] Merging adapter weights into backbone...", flush=True)
+        merged_backbone = glide_obj.network.backbone.merge_and_unload()
+        glide_obj.network.backbone = merged_backbone
+        state_dict = {
+            LM_PREFIX + k: v.detach().to("cpu", dtype=torch.bfloat16).contiguous()
+            for k, v in merged_backbone.state_dict().items()
+            if not (k.endswith(".inv_freq") or k.endswith(".original_inv_freq"))
+        }
+    else:
+        # Multi-adapter soup / TIES / WiSE-FT path via exact float32 CPU deltas (works across LoRA/rsLoRA/DoRA/mixed ranks)
+        print(
+            f"[merge] Running {args.merge_method.upper()} merge over {len(adapters)} adapter(s) "
+            f"(weights={weights}, wise_alpha={args.wise_alpha}, ties_density={args.ties_density})",
+            flush=True,
+        )
+        glide_obj = Glide.from_pretrained(str(base_dir), device=args.device, dtype=torch.bfloat16, vision=False)
+        base_sd = {
+            k: v.detach().to("cpu", dtype=torch.bfloat16).contiguous()
+            for k, v in glide_obj.network.backbone.state_dict().items()
+            if not (k.endswith(".inv_freq") or k.endswith(".original_inv_freq"))
+        }
+        del glide_obj
+        torch.cuda.empty_cache()
+
+        delta_list: list[dict[str, torch.Tensor]] = []
+        for idx, adir in enumerate(adapters):
+            print(f"[merge] ({idx + 1}/{len(adapters)}) Extracting merged delta from {adir}...", flush=True)
+            g_tmp = Glide.from_pretrained(str(base_dir), device=args.device, dtype=torch.bfloat16, vision=False)
+            g_tmp.network.backbone = PeftModel.from_pretrained(g_tmp.network.backbone, adir)
+            merged_bb = g_tmp.network.backbone.merge_and_unload()
+            d_cur: dict[str, torch.Tensor] = {}
+            for k, v in merged_bb.state_dict().items():
+                if k in base_sd and base_sd[k].is_floating_point():
+                    diff = v.detach().to("cpu", dtype=torch.float32) - base_sd[k].float()
+                    if diff.abs().max().item() > 0.0:
+                        d_cur[k] = diff
+            delta_list.append(d_cur)
+            del g_tmp, merged_bb
+            torch.cuda.empty_cache()
+
+        final_bb_sd = _merge_delta_dicts(
+            base_sd=base_sd,
+            delta_list=delta_list,
+            weights=weights,
+            method=args.merge_method,
+            ties_density=args.ties_density,
+            wise_alpha=args.wise_alpha,
+        )
+        state_dict = {LM_PREFIX + k: v for k, v in final_bb_sd.items()}
+
+        # Load into fresh Glide object in-memory to record reference outputs before disk round-trip
+        glide_obj = Glide.from_pretrained(str(base_dir), device=args.device, dtype=torch.bfloat16, vision=False)
+        glide_obj.network.backbone.load_state_dict(final_bb_sd, strict=False)
+        glide_obj.network.eval()
+        ref_results = [glide_obj.decide(state=s, questions=q) for s, q in test_cases]
+        del final_bb_sd, delta_list, base_sd
 
     shard_name = "model-00001-of-00001.safetensors"
     print(f"[merge] Saving {len(state_dict)} tensors to {out_dir / shard_name}...", flush=True)
@@ -146,7 +289,7 @@ def main() -> None:
             ref_results = [glide_obj.decide(state=s, questions=q) for s, q in test_cases]
 
     # Free memory and reload cleanly via stock Glide.from_pretrained(out_dir) to verify drop-in serving
-    del glide_obj, merged_backbone, state_dict
+    del glide_obj, state_dict
     torch.cuda.empty_cache()
 
     print(f"[merge] Verifying clean reload via Glide.from_pretrained({out_dir})...", flush=True)
@@ -163,7 +306,7 @@ def main() -> None:
                 max_diff = max(max_diff, diff)
         print(f"[verify case {idx}] reloaded={r_rel['answers']}", flush=True)
 
-    print(f"[merge] Max probability diff (pre-merge LoRA vs reloaded safetensors): {max_diff:.6f}", flush=True)
+    print(f"[merge] Max probability diff (in-memory vs reloaded safetensors): {max_diff:.6f}", flush=True)
     assert max_diff < 0.02, f"Reloaded probabilities diverged too much: {max_diff}"
     print(f"[merge] SUCCESS! Drop-in merged GLiDE-2B ready at {out_dir}", flush=True)
 
