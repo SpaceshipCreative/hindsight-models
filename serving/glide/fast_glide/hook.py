@@ -17,7 +17,7 @@ def install_glide_hook() -> bool:
         return False
     try:
         from glide.model import Glide
-        from fast_glide import FastGlideConfig, apply_fast_glide, auto_config
+        from fast_glide import apply_fast_glide, auto_config, for_arch
     except Exception as exc:  # noqa: BLE001
         log.warning("fast_glide hook skipped: %s", exc)
         return False
@@ -28,26 +28,7 @@ def install_glide_hook() -> bool:
     def _fast_from_pretrained(cls, *args, **kwargs):
         model = orig_from_pretrained(cls, *args, **kwargs)
         arch = os.environ.get("GLIDE_FAST_ARCH", "auto")
-        if arch == "auto":
-            cfg = auto_config()
-        elif arch == "blackwell":
-            cfg = FastGlideConfig(
-                arch="blackwell",
-                enable_cudnn_sdp=True,
-                rmsnorm_num_warps=8,
-                gated_block_m=4,
-                gated_num_warps=4,
-                conv_block_t=16,
-                conv_block_d=128,
-                conv_num_warps=4,
-                swiglu_block_n=256,
-                cg_max_tokens=8192,
-                cg_max_graphs=32,
-                varlen_cg_max_tokens=8192,
-                varlen_cg_max_graphs=24,
-            )
-        else:
-            cfg = FastGlideConfig(arch=arch)
+        cfg = auto_config() if arch == "auto" else for_arch(arch)
         rep = apply_fast_glide(model, cfg)
         log.info("fast_glide applied: %s", rep)
         return model

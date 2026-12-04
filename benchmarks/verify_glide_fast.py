@@ -121,7 +121,7 @@ def main():
     sys.path.insert(0, str(repo_glide))
 
     from glide.model import Glide
-    from fast_glide import FastGlideConfig, apply_fast_glide, auto_config
+    from fast_glide import apply_fast_glide, auto_config, for_arch
 
     workloads = [
         ("B1_T256", 1, 256, False),
@@ -146,7 +146,7 @@ def main():
     base_bench = bench_model(glide, workloads, reqs16, n_iters=args.iters)
 
     # 2. Apply fast_glide in-place on the EXACT SAME native weights
-    cfg = auto_config() if args.arch == "auto" else FastGlideConfig(arch=args.arch)
+    cfg = auto_config() if args.arch == "auto" else for_arch(args.arch)
     patch_report = apply_fast_glide(glide, cfg)
     print("Applied fast_glide:", json.dumps(patch_report), flush=True)
 
