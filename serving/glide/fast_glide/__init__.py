@@ -10,6 +10,7 @@ from .gdn_conv import patch_gdn_conv
 from .full_attn import patch_full_attn
 from .fused_proj import patch_fused_projections
 from .varlen import patch_varlen
+from .cudagraphs import patch_cuda_graphs
 
 
 @dataclass
@@ -21,8 +22,9 @@ class FastGlideConfig:
     fuse_full_attn: bool = True
     fuse_projections: bool = True
     enable_varlen: bool = True
+    enable_cuda_graphs: bool = True
     enable_cudnn_sdp: bool = False  # False on sm_86 (head_dim=256 unsupported); True on sm_120
-    # Architecture-tuned Triton launch parameters
+    # Architecture-tuned Triton & CUDA Graph parameters
     rmsnorm_num_warps: int = 8
     gated_block_m: int = 8
     gated_num_warps: int = 4
@@ -30,6 +32,8 @@ class FastGlideConfig:
     conv_block_d: int = 128
     conv_num_warps: int = 4
     swiglu_block_n: int = 512
+    cg_max_tokens: int = 4096
+    cg_max_graphs: int = 24
 
 
 def auto_config(device: torch.device | str | None = None) -> FastGlideConfig:
@@ -46,6 +50,8 @@ def auto_config(device: torch.device | str | None = None) -> FastGlideConfig:
                 conv_block_d=64,  # finer D-tiling across 188 SMs
                 conv_num_warps=4,
                 swiglu_block_n=256,  # finer SwiGLU grid across 188 SMs
+                cg_max_tokens=8192,  # Blackwell's 3x faster TC benefits from graphs up to 8K tokens
+                cg_max_graphs=32,
             )
     return FastGlideConfig(
         arch="ampere",
@@ -57,6 +63,8 @@ def auto_config(device: torch.device | str | None = None) -> FastGlideConfig:
         conv_block_d=128,
         conv_num_warps=4,
         swiglu_block_n=512,
+        cg_max_tokens=4096,
+        cg_max_graphs=24,
     )
 
 
@@ -96,6 +104,12 @@ def apply_fast_glide(target: Any, config: FastGlideConfig | None = None) -> dict
         )
     if cfg.enable_varlen:
         report["varlen"] = patch_varlen(target)
+    if cfg.enable_cuda_graphs:
+        report["cuda_graphs"] = patch_cuda_graphs(
+            target,
+            max_tokens=cfg.cg_max_tokens,
+            max_graphs=cfg.cg_max_graphs,
+        )
     return report
 
 
