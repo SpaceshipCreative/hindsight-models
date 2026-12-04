@@ -19,6 +19,102 @@ from triton.language.extra.cuda import libdevice
 
 
 @triton.jit
+def _fused_single_rmsnorm_partial_rope_kernel(
+    X_in_ptr,
+    W_ptr,
+    COS_ptr,
+    SIN_ptr,
+    X_out_ptr,
+    T,
+    H: tl.constexpr,
+    D: tl.constexpr,
+    HALF_ROT: tl.constexpr,
+    eps,
+    stride_xib,
+    stride_xit,
+    stride_xih,
+    stride_cb,
+    stride_ct,
+    BLOCK_D: tl.constexpr,
+    BLOCK_HALF: tl.constexpr,
+):
+    """Fused strided 4D RMSNorm + partial RoPE [0:2*HALF_ROT] for a single tensor [B, T, H, D]."""
+    pid_bt = tl.program_id(0)
+    pid_h = tl.program_id(1)
+
+    b = pid_bt // T
+    t = pid_bt % T
+
+    offs_d = tl.arange(0, BLOCK_D)
+    mask_d = offs_d < D
+    offs_r = tl.arange(0, BLOCK_HALF)
+    mask_r = offs_r < HALF_ROT
+    rot_dim = 2 * HALF_ROT
+
+    c_base = b * stride_cb + t * stride_ct
+    c1 = tl.load(COS_ptr + c_base + offs_r, mask=mask_r, other=0.0).to(tl.float32)
+    c2 = tl.load(COS_ptr + c_base + HALF_ROT + offs_r, mask=mask_r, other=0.0).to(tl.float32)
+    s1 = tl.load(SIN_ptr + c_base + offs_r, mask=mask_r, other=0.0).to(tl.float32)
+    s2 = tl.load(SIN_ptr + c_base + HALF_ROT + offs_r, mask=mask_r, other=0.0).to(tl.float32)
+
+    in_base = X_in_ptr + b * stride_xib + t * stride_xit + pid_h * stride_xih
+    out_base = X_out_ptr + (pid_bt * H + pid_h) * D
+
+    x = tl.load(in_base + offs_d, mask=mask_d, other=0.0).to(tl.float32)
+    w = tl.load(W_ptr + offs_d, mask=mask_d, other=0.0)
+    var = tl.sum(x * x, axis=0) / D
+    rstd = libdevice.rsqrt(var + eps)
+    normed = (x * rstd * w).to(tl.bfloat16, fp_downcast_rounding="rtne")
+
+    tail_mask = mask_d & (offs_d >= rot_dim)
+    tl.store(out_base + offs_d, normed, mask=tail_mask)
+
+    x1 = tl.load(in_base + offs_r, mask=mask_r, other=0.0).to(tl.float32)
+    x2 = tl.load(in_base + HALF_ROT + offs_r, mask=mask_r, other=0.0).to(tl.float32)
+    w1 = tl.load(W_ptr + offs_r, mask=mask_r, other=0.0)
+    w2 = tl.load(W_ptr + HALF_ROT + offs_r, mask=mask_r, other=0.0)
+    v1 = (x1 * rstd * w1).to(tl.bfloat16, fp_downcast_rounding="rtne").to(tl.float32)
+    v2 = (x2 * rstd * w2).to(tl.bfloat16, fp_downcast_rounding="rtne").to(tl.float32)
+
+    p1a = (v1 * c1).to(tl.bfloat16, fp_downcast_rounding="rtne").to(tl.float32)
+    p1b = ((-v2) * s1).to(tl.bfloat16, fp_downcast_rounding="rtne").to(tl.float32)
+    out1 = (p1a + p1b).to(tl.bfloat16, fp_downcast_rounding="rtne")
+
+    p2a = (v2 * c2).to(tl.bfloat16, fp_downcast_rounding="rtne").to(tl.float32)
+    p2b = (v1 * s2).to(tl.bfloat16, fp_downcast_rounding="rtne").to(tl.float32)
+    out2 = (p2a + p2b).to(tl.bfloat16, fp_downcast_rounding="rtne")
+
+    tl.store(out_base + offs_r, out1, mask=mask_r)
+    tl.store(out_base + HALF_ROT + offs_r, out2, mask=mask_r)
+
+
+def fused_single_rmsnorm_partial_rope(
+    x_raw: torch.Tensor,
+    w_fp32: torch.Tensor,
+    cos: torch.Tensor,
+    sin: torch.Tensor,
+    eps: float,
+) -> torch.Tensor:
+    """Fused strided 4D RMSNorm + partial RoPE for a single tensor [B, T, H, D]."""
+    B, T, H, D = x_raw.shape
+    rot_dim = cos.shape[-1]
+    half = rot_dim // 2
+    out = torch.empty((B, T, H, D), device=x_raw.device, dtype=x_raw.dtype)
+    grid = (B * T, H)
+    _fused_single_rmsnorm_partial_rope_kernel[grid](
+        x_raw, w_fp32, cos, sin, out,
+        T,
+        H=H, D=D, HALF_ROT=half, eps=eps,
+        stride_xib=x_raw.stride(0), stride_xit=x_raw.stride(1), stride_xih=x_raw.stride(2),
+        stride_cb=cos.stride(0), stride_ct=cos.stride(1),
+        BLOCK_D=triton.next_power_of_2(D),
+        BLOCK_HALF=triton.next_power_of_2(half),
+        num_warps=4,
+    )
+    return out
+
+
+@triton.jit
 def _fused_qk_rmsnorm_partial_rope_kernel(
     Q_in_ptr,
     K_in_ptr,
@@ -370,6 +466,8 @@ def _patch_network_attention_masks(net: torch.nn.Module) -> bool:
         else:
             mask = {"full_attention": padding[:, None, None, :].bool(), "linear_attention": padding}
             pos = (padding.long().cumsum(-1) - 1).clamp_(min=0)
+        if hasattr(self.backbone, "forward_last_tokens"):
+            return self.readout(self.backbone.forward_last_tokens(input_ids=input_ids, attention_mask=mask, position_ids=pos))
         h = self.backbone(input_ids=input_ids, attention_mask=mask, position_ids=pos, use_cache=False).last_hidden_state
         return self.readout(h[:, -1])
 
