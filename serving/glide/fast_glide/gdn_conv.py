@@ -93,6 +93,108 @@ def _btd_causal_conv1d_k4_silu_split_qkv_kernel(
         tl.store(V_ptr + pid_b * stride_vb + offs_t[:, None] * stride_vt + local_d[None, :], out, mask=m3[:, None] & (local_d[None, :] < VAL_DIM))
 
 
+@triton.jit
+def _varlen_causal_conv1d_k4_silu_split_qkv_kernel(
+    X_ptr,
+    W_ptr,
+    CU_ptr,
+    Q_ptr,
+    K_ptr,
+    V_ptr,
+    D: tl.constexpr,
+    KEY_DIM: tl.constexpr,
+    VAL_DIM: tl.constexpr,
+    stride_xt,
+    stride_qt,
+    stride_kt,
+    stride_vt,
+    BLOCK_T: tl.constexpr,
+    BLOCK_D: tl.constexpr,
+):
+    """Varlen 1D packed [total_tokens, D] causal conv1d (k=4) + SiLU + contiguous Q/K/V split.
+    Resets the causal window cleanly to 0 at every sequence boundary cu_seqlens[pid_b]."""
+    pid_t = tl.program_id(0)
+    pid_d = tl.program_id(1)
+    pid_b = tl.program_id(2)
+
+    seq_start = tl.load(CU_ptr + pid_b)
+    seq_end = tl.load(CU_ptr + pid_b + 1)
+    T_s = seq_end - seq_start
+    if pid_t * BLOCK_T >= T_s:
+        return
+
+    d_start = pid_d * BLOCK_D
+    offs_d = d_start + tl.arange(0, BLOCK_D)
+    d_mask = offs_d < D
+
+    w0 = tl.load(W_ptr + offs_d * 4 + 0, mask=d_mask, other=0.0).to(tl.float32)
+    w1 = tl.load(W_ptr + offs_d * 4 + 1, mask=d_mask, other=0.0).to(tl.float32)
+    w2 = tl.load(W_ptr + offs_d * 4 + 2, mask=d_mask, other=0.0).to(tl.float32)
+    w3 = tl.load(W_ptr + offs_d * 4 + 3, mask=d_mask, other=0.0).to(tl.float32)
+
+    offs_t = pid_t * BLOCK_T + tl.arange(0, BLOCK_T)
+
+    t0 = offs_t - 3
+    m0 = (t0 >= 0) & (t0 < T_s)
+    x0 = tl.load(X_ptr + (seq_start + t0)[:, None] * stride_xt + offs_d[None, :], mask=m0[:, None] & d_mask[None, :], other=0.0).to(tl.float32)
+
+    t1 = offs_t - 2
+    m1 = (t1 >= 0) & (t1 < T_s)
+    x1 = tl.load(X_ptr + (seq_start + t1)[:, None] * stride_xt + offs_d[None, :], mask=m1[:, None] & d_mask[None, :], other=0.0).to(tl.float32)
+
+    t2 = offs_t - 1
+    m2 = (t2 >= 0) & (t2 < T_s)
+    x2 = tl.load(X_ptr + (seq_start + t2)[:, None] * stride_xt + offs_d[None, :], mask=m2[:, None] & d_mask[None, :], other=0.0).to(tl.float32)
+
+    m3 = offs_t < T_s
+    x3 = tl.load(X_ptr + (seq_start + offs_t)[:, None] * stride_xt + offs_d[None, :], mask=m3[:, None] & d_mask[None, :], other=0.0).to(tl.float32)
+
+    acc = (x0 * w0[None, :] + x1 * w1[None, :] + x2 * w2[None, :] + x3 * w3[None, :]).to(tl.bfloat16, fp_downcast_rounding="rtne").to(tl.float32)
+    out = tl.div_rn(acc, 1.0 + libdevice.exp(-acc)).to(tl.bfloat16, fp_downcast_rounding="rtne")
+
+    g_t = seq_start + offs_t
+    if d_start < KEY_DIM:
+        local_d = offs_d
+        tl.store(Q_ptr + g_t[:, None] * stride_qt + local_d[None, :], out, mask=m3[:, None] & (local_d[None, :] < KEY_DIM))
+    elif d_start < 2 * KEY_DIM:
+        local_d = offs_d - KEY_DIM
+        tl.store(K_ptr + g_t[:, None] * stride_kt + local_d[None, :], out, mask=m3[:, None] & (local_d[None, :] < KEY_DIM))
+    else:
+        local_d = offs_d - 2 * KEY_DIM
+        tl.store(V_ptr + g_t[:, None] * stride_vt + local_d[None, :], out, mask=m3[:, None] & (local_d[None, :] < VAL_DIM))
+
+
+def fused_varlen_conv1d_silu_split_qkv(
+    mixed_qkv: torch.Tensor,
+    weight_d4: torch.Tensor,
+    cu_seqlens: torch.Tensor,
+    max_seqlen: int,
+    key_dim: int,
+    value_dim: int,
+    block_t: int = 32,
+    block_d: int = 128,
+    num_warps: int = 4,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Varlen causal depthwise conv1d (k=4) + SiLU on [1, total_tokens, D] -> contiguous [1, total, dim]."""
+    _, total, D = mixed_qkv.shape
+    x = mixed_qkv[0] if mixed_qkv.stride(-1) == 1 else mixed_qkv[0].contiguous()
+    q = torch.empty((1, total, key_dim), device=x.device, dtype=x.dtype)
+    k = torch.empty((1, total, key_dim), device=x.device, dtype=x.dtype)
+    v = torch.empty((1, total, value_dim), device=x.device, dtype=x.dtype)
+    num_seqs = int(cu_seqlens.numel()) - 1
+
+    grid = (triton.cdiv(max_seqlen, block_t), triton.cdiv(D, block_d), num_seqs)
+    _varlen_causal_conv1d_k4_silu_split_qkv_kernel[grid](
+        x, weight_d4, cu_seqlens, q[0], k[0], v[0],
+        D=D, KEY_DIM=key_dim, VAL_DIM=value_dim,
+        stride_xt=x.stride(0),
+        stride_qt=q.stride(1), stride_kt=k.stride(1), stride_vt=v.stride(1),
+        BLOCK_T=block_t, BLOCK_D=block_d,
+        num_warps=num_warps,
+    )
+    return q, k, v
+
+
 def fused_btd_conv1d_silu_split_qkv(
     mixed_qkv: torch.Tensor,
     weight_d4: torch.Tensor,
