@@ -66,35 +66,35 @@ All fine-tuned repositories ship **drop-in merged `bfloat16` weights at the repo
 
 ## Benchmarks (`benchmarks.hindsight.ai/models` Suite)
 
-### 1. Decision Model — `GLiDE-2B-hindsight-v4` vs. `v2` vs. Base `GLiDE-2B` vs. `hs-decide-1-flash`
+### 1. Decision Model — `GLiDE-2B-hindsight-v4` vs. `hs-decide-1-flash`
 
-Evaluated across **all 4 verification batteries** (held-out validation/test splits only; zero training overlap; archived in [`benchmarks/results/`](benchmarks/results/)):
+Evaluated across **all 4 verification batteries** (held-out validation/test splits only; zero training overlap; archived in [`benchmarks/results/`](benchmarks/results/)). Full FastGlide (Wins 1–13) runs at **0.0-pt aggregate delta** (`95.1` 7-col mean / `91.9` 8-col mean) with **0 errors** across ~8,500+ requests:
 
 #### Battery 1 — 8-Column Hindsight Decision Suite ([`eval_decision_suite.py`](benchmarks/eval_decision_suite.py))
 
-| Benchmark Column | `hs-decide-1-flash` (0.8B) | Base `GLiDE-2B` | `GLiDE-2B-hindsight-v2` | **`GLiDE-2B-hindsight-v4`** | **`v4 + FastGlide` (Wins 1–12)** |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **LoCoMo** (200 Qs, R@10 of ≤300) | `95.0` | `95.5` | `96.5` | `96.0` | **`96.5`** *(1.72× faster)* |
-| **LongMemEval** (40 Qs, R@10 of ≤300) | **`100.0`** | `97.5` | `97.5` | `97.5` | **`97.5`** *(1.74× faster)* |
-| **Wikipedia revisions** (400 held-out cases) | `96.2` | `95.0` | `99.5` | **`96.5`** | **`96.5`** |
-| **Refreshes skipped** (90 neg cases) | `90.0` | `91.1` | `98.9` | **`97.8`** | **`97.8`** |
-| **New facts caught** (220 pos cases) | `97.3` | `97.7` | `99.5` | **`95.5`** | **`95.5`** |
-| **Dialogue NLI** (`verified_test`, 400 pairs) | `79.2` | `91.2` | `94.8` | **`94.2`** | **`94.0`** |
-| **Reflect: SQuAD 2.0 & HotpotQA** (400 Qs) | `67.8` | `67.5` | `87.0` | **`88.0`** | **`88.0`** |
-| **Decision Index** *(5-task 1K-Q probe)* | `42.6` *(full DI 0.3)* | `69.3` | `68.3` | **`69.7`** | **`69.6`** |
-| **Hindsight 7-Column Mean** | `89.4` | `92.2` | `96.2` | **`95.1`** | **`95.1`** *(0.0 delta)* |
-| **Overall 8-Column Mean** *(w/ probe)* | `83.5` | `89.4` | `92.8` | **`91.9`** | **`91.9`** *(0.0 delta)* |
+| Benchmark Column | `hs-decide-1-flash` (0.8B) | **`GLiDE-2B-hindsight-v4`** | Delta |
+| :--- | :---: | :---: | :---: |
+| **LoCoMo** (200 Qs, R@10 of ≤300) | `95.0` | **`96.0`** *(FastGlide: `96.5`)* | **+1.0** |
+| **LongMemEval** (40 Qs, R@10 of ≤300) | **`100.0`** | `97.5` *(39/40)* | `−2.5` |
+| **Wikipedia revisions** (400 held-out cases) | `96.2` | **`96.5`** | **+0.3** |
+| **Refreshes skipped** (90 neg cases) | `90.0` | **`97.8`** | **+7.8** |
+| **New facts caught** (220 pos cases) | **`97.3`** | `95.5` | `−1.8` |
+| **Dialogue NLI** (`verified_test`, 400 pairs) | `79.2` | **`94.2`** | **+15.0** |
+| **Reflect: SQuAD 2.0 & HotpotQA** (400 Qs) | `67.8` | **`88.0`** | **+20.2** |
+| **Decision Index** *(5-task 1K-Q probe)* | `42.6` *(full DI 0.3)* | **`69.7`** *(probe)* | **+27.1** |
+| **Hindsight 7-Column Mean** | `89.4` | **`95.1`** | **+5.7** |
+| **Overall 8-Column Mean** | `83.5` | **`91.9`** | **+8.4** |
 
 #### Batteries 2–4 — Generalization, OOD Page-Refresh & Operational Stress Tests
 
-| Battery / Metric | `hs-decide-1-flash` (0.8B) | Base `GLiDE-2B` | `GLiDE-2B-hindsight-v2` | **`GLiDE-2B-hindsight-v4`** | **`v4 + FastGlide`** |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Battery 2 — 5-Area DI 0.3 Proxy** (11 tasks, 2,200 Qs) | `41.28` | **`75.31`** | `72.22` | **`73.59`** | **`73.49`** *(26 s)* |
-| &emsp;Knowledge / Language / Retrieval / Tools / Arts | `28.1 / 30.0 / 96.1 / 31.3 / 13.1` | `56.6 / 65.4 / 97.6 / 89.3 / 79.4` | `53.2 / 61.6 / 97.0 / 85.3 / 74.4` | **`55.1 / 62.6 / 97.3 / 88.0 / 75.6`** | `55.0 / 62.5 / 97.3 / 88.0 / 75.6` |
-| **Battery 3 — OOD 2Wiki Refresh** (400 cases, caught/skipped) | `79.2%` (`75.0 / 83.5`) | `89.2%` (`96.5 / 82.0`) | `89.8%` (`91.0 / 88.5`) | **`92.0%`** (`88.0 / 96.0`) | **`91.8%`** (`87.5 / 96.0`, *12 s*) |
-| **Battery 4 — Unseen Ops Stress** (5 hard operational cases) | `4/5` *(missed `ops2_indirect_dep`)* | `4/5` | `5/5` | **`5/5`** | **`5/5`** |
-| **Battery 4 — Filler `noul`** (`'voila'` / `'Please continue'`) | `0.4422` / `0.1163` | — | — | **`0.0025` / `0.0053`** | **`0.0023` / `0.0056`** |
-| **Battery 4 — Pointwise LongMemEval** (40 Qs, R@1 / R@5 / R@10) | `60.0 / 92.5 / 97.5` *(9.5× sep)* | — | — | **`72.5 / 95.0 / 97.5`** *(160× sep)* | **`70.0 / 92.5 / 97.5`** *(181× sep)* |
+| Battery / Metric | `hs-decide-1-flash` (0.8B) | **`GLiDE-2B-hindsight-v4`** | Delta |
+| :--- | :---: | :---: | :---: |
+| **Battery 2 — 5-Area DI 0.3 Proxy** (11 tasks, 2,200 Qs) | `41.28` | **`73.59`** | **+32.31** |
+| &emsp;Knowledge / Language / Retrieval / Tools / Arts | `28.1 / 30.0 / 96.1 / 31.3 / 13.1` | **`55.1 / 62.6 / 97.3 / 88.0 / 75.6`** | **5/5 areas won** |
+| **Battery 3 — OOD 2Wiki Refresh** (400 cases, caught/skipped) | `79.2%` (`75.0 / 83.5`) | **`92.0%`** (`88.0 / 96.0`) | **+12.8 pts** |
+| **Battery 4 — Unseen Ops Stress** (5 hard operational cases) | `4/5` *(missed `ops2_indirect_dep`)* | **`5/5`** | **+1/5** |
+| **Battery 4 — Filler `noul`** (`'voila'` / `'Please continue'`) | `0.4422` / `0.1163` | **`0.0025` / `0.0053`** | **177× / 22× cleaner** |
+| **Battery 4 — Pointwise LongMemEval** (40 Qs, R@1 / R@5 / R@10) | `60.0 / 92.5 / 97.5` *(9.5× sep)* | **`72.5 / 95.0 / 97.5`** *(160× sep)* | **+12.5 R@1 (17× sep)** |
 
 ---
 

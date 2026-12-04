@@ -31,28 +31,33 @@ RUN cd /tmp/causal-conv1d && TORCH_CUDA_ARCH_LIST="${CUDA_ARCH_LIST}" FORCE_CUDA
 # Bake fast_glide fused Triton kernels into the container (opt-in via GLIDE_FAST_KERNELS=1).
 COPY fast_glide /opt/fast_glide
 
-# Optional per-process VRAM cap via CUDA_MEMORY_FRACTION env var (loaded automatically via sitecustomize).
-# Also enables opt-in fast_glide kernel patching when GLIDE_FAST_KERNELS=1.
-RUN cat <<'PY' > /usr/local/lib/python3.12/dist-packages/sitecustomize.py
+# Optional per-process VRAM cap (CUDA_MEMORY_FRACTION) + opt-in fast_glide hook (GLIDE_FAST_KERNELS=1).
+# Installed as a .pth hook in dist-packages so Ubuntu's /usr/lib/python3.12/sitecustomize.py never shadows it.
+RUN cat <<'PY' > /opt/fast_glide_autoload.py
 import os, sys
-_frac = os.environ.get("CUDA_MEMORY_FRACTION")
-if _frac:
-    try:
-        import torch
-        if torch.cuda.is_available():
-            torch.cuda.set_per_process_memory_fraction(float(_frac), 0)
-    except Exception:
-        pass
-if os.environ.get("GLIDE_FAST_KERNELS", "0") in ("1", "true", "TRUE", "yes"):
-    for _p in ("/opt", os.environ.get("GLIDE_MODEL", "/model")):
-        if _p and _p not in sys.path:
-            sys.path.insert(0, _p)
-    try:
-        from fast_glide.hook import install_glide_hook
-        install_glide_hook()
-    except Exception:
-        pass
+
+def _init():
+    _frac = os.environ.get("CUDA_MEMORY_FRACTION")
+    if _frac:
+        try:
+            import torch
+            if torch.cuda.is_available():
+                torch.cuda.set_per_process_memory_fraction(float(_frac), 0)
+        except Exception:
+            pass
+    if os.environ.get("GLIDE_FAST_KERNELS", "0") in ("1", "true", "TRUE", "yes"):
+        for _p in ("/opt", os.environ.get("GLIDE_MODEL", "/model")):
+            if _p and _p not in sys.path:
+                sys.path.insert(0, _p)
+        try:
+            from fast_glide.hook import install_glide_hook
+            install_glide_hook()
+        except Exception:
+            pass
+
+_init()
 PY
+RUN echo 'import sys; sys.path.insert(0, "/opt") if "/opt" not in sys.path else None; import fast_glide_autoload' > /usr/local/lib/python3.12/dist-packages/fast_glide_autoload.pth
 
 ENV PYTHONPATH=/model:/opt
 ENV PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
