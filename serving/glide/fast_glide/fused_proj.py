@@ -104,30 +104,112 @@ def fused_swiglu_from_gate_up(gate_up: torch.Tensor, block_n: int = 512, num_war
     return out
 
 
-def fused_gdn_ab_gate(
+@triton.jit
+def _gdn_ab_gate_chunk_cumsum_kernel(
+    QKVZBA_ptr,
+    NEG_EXP_A_ptr,
+    DT_BIAS_ptr,
+    BETA_ptr,
+    G_CS_ptr,
+    CU_ptr,
+    CHUNK_IDX_ptr,
+    T,
+    stride_tok,
+    OFF_B: tl.constexpr,
+    OFF_A: tl.constexpr,
+    H: tl.constexpr,
+    BT: tl.constexpr,
+    BLOCK_H: tl.constexpr,
+    IS_VARLEN: tl.constexpr,
+    RCP_LN2: tl.constexpr,
+):
+    """Fuses beta = sigmoid(b) [bf16] AND g_cumsum = chunk_local_cumsum(-exp(A_log)*softplus(a+dt_bias))*RCP_LN2 [fp32]
+    directly from fused qkvzba [..., 8224] in one single kernel (kills both ab_gate AND FLA chunk_local_cumsum!)."""
+    pid_chunk = tl.program_id(0).to(tl.int64)
+    pid_b = tl.program_id(1).to(tl.int64)
+
+    if IS_VARLEN:
+        i_n = tl.load(CHUNK_IDX_ptr + pid_chunk * 2).to(tl.int64)
+        i_t = tl.load(CHUNK_IDX_ptr + pid_chunk * 2 + 1).to(tl.int64)
+        bos = tl.load(CU_ptr + i_n).to(tl.int64)
+        eos = tl.load(CU_ptr + i_n + 1).to(tl.int64)
+        T_seq = eos - bos
+    else:
+        bos = pid_b * T
+        i_t = pid_chunk
+        T_seq = T
+
+    t_offs = i_t * BT + tl.arange(0, BT)
+    h_offs = tl.arange(0, BLOCK_H)
+    t_mask = t_offs < T_seq
+    h_mask = h_offs < H
+    mask = t_mask[:, None] & h_mask[None, :]
+
+    tok_idx = bos + t_offs
+    b_val = tl.load(QKVZBA_ptr + tok_idx[:, None] * stride_tok + OFF_B + h_offs[None, :], mask=mask, other=0.0).to(tl.float32)
+    a_val = tl.load(QKVZBA_ptr + tok_idx[:, None] * stride_tok + OFF_A + h_offs[None, :], mask=mask, other=0.0).to(tl.float32)
+    neg_exp_a = tl.load(NEG_EXP_A_ptr + h_offs, mask=h_mask, other=0.0)
+    dt_bias = tl.load(DT_BIAS_ptr + h_offs, mask=h_mask, other=0.0)
+
+    beta = tl.div_rn(1.0, 1.0 + libdevice.exp(-b_val)).to(tl.bfloat16, fp_downcast_rounding="rtne")
+
+    ap = a_val + dt_bias[None, :]
+    sp = tl.where(ap > 20.0, ap, libdevice.log1p(libdevice.exp(ap)))
+    g_raw = tl.where(mask, neg_exp_a[None, :] * sp, 0.0)
+    # Match FLA chunk_local_cumsum_scalar_kernel: tl.cumsum(g, axis=0) * RCP_LN2
+    g_cs = tl.cumsum(g_raw, axis=0) * RCP_LN2
+
+    out_offs = tok_idx[:, None] * H + h_offs[None, :]
+    tl.store(BETA_ptr + out_offs, beta, mask=mask)
+    tl.store(G_CS_ptr + out_offs, g_cs, mask=mask)
+
+
+def fused_gdn_ab_gate_chunk_cumsum(
     qkvzba: torch.Tensor,
     neg_exp_a_log: torch.Tensor,
     dt_bias_fp32: torch.Tensor,
     off_b: int,
     off_a: int,
     num_v_heads: int,
-    block_t: int = 32,
+    cu_seqlens: torch.Tensor | None = None,
+    chunk_indices: torch.Tensor | None = None,
+    chunk_size: int = 64,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     B, T, D = qkvzba.shape
-    n_tokens = B * T
     beta = torch.empty((B, T, num_v_heads), device=qkvzba.device, dtype=qkvzba.dtype)
-    g = torch.empty((B, T, num_v_heads), device=qkvzba.device, dtype=torch.float32)
+    g_cs = torch.empty((B, T, num_v_heads), device=qkvzba.device, dtype=torch.float32)
     block_h = triton.next_power_of_2(num_v_heads)
-    grid = (triton.cdiv(n_tokens, block_t),)
-    _gdn_ab_gate_kernel[grid](
-        qkvzba.view(n_tokens, D), neg_exp_a_log, dt_bias_fp32,
-        beta.view(n_tokens, num_v_heads), g.view(n_tokens, num_v_heads),
-        n_tokens, D,
-        OFF_B=off_b, OFF_A=off_a, H=num_v_heads,
-        BLOCK_T=block_t, BLOCK_H=block_h,
+    is_varlen = cu_seqlens is not None
+    if is_varlen:
+        nt = int(chunk_indices.shape[0])
+        grid = (nt, 1)
+        cu_arg = cu_seqlens
+        ci_arg = chunk_indices
+    else:
+        nt = triton.cdiv(T, chunk_size)
+        grid = (nt, B)
+        cu_arg = qkvzba  # unused dummy ptr
+        ci_arg = qkvzba
+    _gdn_ab_gate_chunk_cumsum_kernel[grid](
+        qkvzba.view(B * T, D),
+        neg_exp_a_log,
+        dt_bias_fp32,
+        beta.view(B * T, num_v_heads),
+        g_cs.view(B * T, num_v_heads),
+        cu_arg,
+        ci_arg,
+        T,
+        D,
+        OFF_B=off_b,
+        OFF_A=off_a,
+        H=num_v_heads,
+        BT=chunk_size,
+        BLOCK_H=block_h,
+        IS_VARLEN=is_varlen,
+        RCP_LN2=1.4426950216,
         num_warps=4,
     )
-    return beta, g
+    return beta, g_cs
 
 
 def _patch_mlps(backbone: nn.Module, swiglu_block_n: int = 512) -> int:
@@ -160,11 +242,11 @@ def _patch_mlps(backbone: nn.Module, swiglu_block_n: int = 512) -> int:
 
 
 def _patch_gdn_projections(backbone: nn.Module, block_t: int, block_d: int, num_warps: int) -> int:
-    from transformers.models.qwen3_5.modeling_qwen3_5 import (
-        apply_mask_to_padding_states,
-        torch_chunk_gated_delta_rule,
-    )
-    from fla.ops.gated_delta_rule import chunk_gated_delta_rule as fla_chunk_gdr
+    from transformers.models.qwen3_5.modeling_qwen3_5 import apply_mask_to_padding_states
+    from fla.ops.gated_delta_rule.chunk_fwd import chunk_gated_delta_rule_fwd_intra
+    from fla.ops.common.chunk_delta_h import chunk_gated_delta_rule_fwd_h
+    from fla.ops.common.chunk_o import chunk_fwd_o
+    from fla.ops.utils.index import prepare_chunk_indices
 
     count = 0
     for layer in getattr(backbone, "layers", []):
@@ -184,6 +266,8 @@ def _patch_gdn_projections(backbone: nn.Module, block_t: int, block_d: int, num_
         gdn._z_dim = gdn.value_dim
         gdn._off_b = gdn._qkv_dim + gdn._z_dim
         gdn._off_a = gdn._off_b + gdn.num_v_heads
+        gdn._gdn_scale = float(gdn.head_k_dim ** -0.5)
+        gdn._fuse_qk_l2norm = (block_d == gdn.head_k_dim)
         gdn._backbone_ref = [backbone]  # avoid nn.Module cycle registration
         gdn.register_buffer("_neg_exp_a_log", (-gdn.A_log.detach().float().exp()).contiguous(), persistent=False)
         gdn.register_buffer("_dt_bias_fp32", gdn.dt_bias.detach().float().contiguous(), persistent=False)
@@ -210,7 +294,11 @@ def _patch_gdn_projections(backbone: nn.Module, block_t: int, block_d: int, num_
             z_strided = qkvzba[..., self._qkv_dim : self._off_b]
 
             if varlen_ctx is not None:
-                cu_seqlens, max_seqlen = varlen_ctx
+                if len(varlen_ctx) >= 3:
+                    cu_seqlens, max_seqlen, chunk_indices = varlen_ctx[0], varlen_ctx[1], varlen_ctx[2]
+                else:
+                    cu_seqlens, max_seqlen = varlen_ctx[0], varlen_ctx[1]
+                    chunk_indices = prepare_chunk_indices(cu_seqlens, 64)
                 query, key, value = fused_varlen_conv1d_silu_split_qkv(
                     mixed_qkv,
                     self._conv_w_d4,
@@ -221,8 +309,11 @@ def _patch_gdn_projections(backbone: nn.Module, block_t: int, block_d: int, num_
                     block_t=block_t,
                     block_d=block_d,
                     num_warps=num_warps,
+                    fuse_qk_l2norm=self._fuse_qk_l2norm,
                 )
             else:
+                cu_seqlens = kwargs.pop("cu_seq_lens_q", None)
+                chunk_indices = prepare_chunk_indices(cu_seqlens, 64) if cu_seqlens is not None else None
                 query, key, value = fused_btd_conv1d_silu_split_qkv(
                     mixed_qkv,
                     self._conv_w_d4,
@@ -231,49 +322,65 @@ def _patch_gdn_projections(backbone: nn.Module, block_t: int, block_d: int, num_
                     block_t=block_t,
                     block_d=block_d,
                     num_warps=num_warps,
+                    fuse_qk_l2norm=self._fuse_qk_l2norm,
                 )
             query = query.view(B, T, self.num_k_heads, self.head_k_dim)
             key = key.view(B, T, self.num_k_heads, self.head_k_dim)
             value = value.view(B, T, self.num_v_heads, self.head_v_dim)
 
-            beta, g = fused_gdn_ab_gate(
+            if not self._fuse_qk_l2norm:
+                from fla.modules.l2norm import l2norm_fwd
+                query, _ = l2norm_fwd(query)
+                key, _ = l2norm_fwd(key)
+
+            # Single fused kernel: beta = sigmoid(b) + g_cumsum = chunk_local_cumsum(g) * RCP_LN2
+            beta, g_cs = fused_gdn_ab_gate_chunk_cumsum(
                 qkvzba,
                 self._neg_exp_a_log,
                 self._dt_bias_fp32,
                 self._off_b,
                 self._off_a,
                 self.num_v_heads,
+                cu_seqlens=cu_seqlens,
+                chunk_indices=chunk_indices,
+                chunk_size=64,
             )
             if self.num_v_heads // self.num_k_heads > 1:
                 query = query.repeat_interleave(self.num_v_heads // self.num_k_heads, dim=2)
                 key = key.repeat_interleave(self.num_v_heads // self.num_k_heads, dim=2)
 
-            if varlen_ctx is not None:
-                cu_seqlens, _ = varlen_ctx
-                core_attn_out, _ = fla_chunk_gdr(
-                    query,
-                    key,
-                    value,
-                    g=g,
-                    beta=beta,
-                    initial_state=None,
-                    output_final_state=False,
-                    use_qk_l2norm_in_kernel=True,
-                    cu_seqlens=cu_seqlens,
-                )
-            else:
-                core_attn_out, _ = torch_chunk_gated_delta_rule(
-                    query,
-                    key,
-                    value,
-                    g=g,
-                    beta=beta,
-                    initial_state=None,
-                    output_final_state=False,
-                    use_qk_l2norm_in_kernel=True,
-                    cu_seqlens=kwargs.pop("cu_seq_lens_q", None),
-                    **kwargs,
-                )
+            # Direct FLA inference forward: skips autograd.Function, l2norm_fwd (x2), chunk_local_cumsum, & prepare_chunk_indices!
+            w, u, _ = chunk_gated_delta_rule_fwd_intra(
+                k=key,
+                v=value,
+                g=g_cs,
+                beta=beta,
+                cu_seqlens=cu_seqlens,
+                chunk_size=64,
+                chunk_indices=chunk_indices,
+            )
+            h, v_new, _ = chunk_gated_delta_rule_fwd_h(
+                k=key,
+                w=w,
+                u=u,
+                g=g_cs,
+                initial_state=None,
+                output_final_state=False,
+                chunk_size=64,
+                cu_seqlens=cu_seqlens,
+                chunk_indices=chunk_indices,
+            )
+            core_attn_out = chunk_fwd_o(
+                q=query,
+                k=key,
+                v=v_new,
+                h=h,
+                g=g_cs,
+                scale=self._gdn_scale,
+                cu_seqlens=cu_seqlens,
+                chunk_size=64,
+                chunk_indices=chunk_indices,
+            )
 
             core_attn_out = core_attn_out.reshape(-1, self.head_v_dim)
             core_attn_out = self.norm(
@@ -351,7 +458,7 @@ def _patch_full_attn_qkv(backbone: nn.Module) -> int:
 
             varlen_ctx = getattr(self._backbone_ref[0], "_varlen_ctx", None)
             if varlen_ctx is not None:
-                cu_seqlens, max_seqlen = varlen_ctx
+                cu_seqlens, max_seqlen = varlen_ctx[0], varlen_ctx[1]
                 # aten._flash_attention_forward operates natively on [total, H, D] with GQA!
                 v_var = v[0] if v[0].stride(-1) == 1 else v[0].contiguous()
                 attn_bthd, *_ = torch.ops.aten._flash_attention_forward(

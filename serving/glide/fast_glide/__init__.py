@@ -46,8 +46,8 @@ def auto_config(device: torch.device | str | None = None) -> FastGlideConfig:
                 rmsnorm_num_warps=8,
                 gated_block_m=4,  # 188 SMs benefit from finer grid granularity
                 gated_num_warps=4,
-                conv_block_t=32,
-                conv_block_d=64,  # finer D-tiling across 188 SMs
+                conv_block_t=16,  # finer T-tiling across 188 SMs while keeping BLOCK_D=128 == head_k_dim for fused L2Norm
+                conv_block_d=128,
                 conv_num_warps=4,
                 swiglu_block_n=256,  # finer SwiGLU grid across 188 SMs
                 cg_max_tokens=8192,  # Blackwell's 3x faster TC benefits from graphs up to 8K tokens
