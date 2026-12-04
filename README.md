@@ -24,7 +24,8 @@ All fine-tuned repositories ship **drop-in merged `bfloat16` weights at the repo
 │   ├── docker-compose.yml            # Full 3-engine Hindsight stack (defaults to GLiDE-2B-hindsight-v4 + FastGlide + Harrier v1)
 │   ├── .env.example                  # Configurable bind host, model paths, FastGlide flags, VRAM caps, TEI image tag
 │   ├── glide/
-│   │   ├── Dockerfile                # GLiDE-2B container: vLLM base + FLA 0.5.2 + causal-conv1d + FastGlide runtime hook
+│   │   ├── README.md                 # Complete GLiDE-2B-hindsight-v4 + FastGlide inference engine recipe
+│   │   ├── Dockerfile                # GLiDE-2B container: vLLM base + FLA 0.5.2 + causal-conv1d + .pth FastGlide autoload
 │   │   └── fast_glide/               # 13-win custom Triton & inference engine (RMSNorm, conv1d+L2Norm, QK-norm+RoPE,
 │   │                                 # Layer-23 pruning, fused gate_up+SwiGLU GEMM, varlen cu_seqlens, shared-pool CUDA graphs)
 │   ├── jina-reranker/
@@ -150,20 +151,22 @@ Evaluated strictly **unprefixed** (matching Hindsight's default TEI `/embed` beh
 
 ### 3. Held-Out Multi-Task Validation Summary
 
-- **`GLiDE-2B-hindsight-v2` (2,764 held-out examples):** Overall accuracy `83.72%` → **`94.54%`** (`+10.82 pts`), Brier `0.2980` → **`0.1280`** (`−57.0%`), `impact_wiki_add` **`97.4%`**, `impact_wiki_skip` **`97.0%`**, `impact_rename` **`98.9%`**, `compare_noul` **`96.3%`**, `rank` & `rank_long` **`100.0%`**, `replay_general` **`92.6%`** (`KL 0.0202`). Full curve in [`glide-lora/eval_history_v2.json`](glide-lora/eval_history_v2.json).
+- **`GLiDE-2B-hindsight-v4` (3,897 held-out examples):** Overall accuracy `80.06%` → **`93.84%`** (`+13.78 pts`), Brier `0.3240` → **`0.1231`** (`−62.0%`), page-impact catch recall **`98.80%`**, skip specificity **`98.86%`**, general DI anchor `replay_general` **`91.18%`** (`KL 0.0184`). Full curve in [`glide-lora/eval_history_v4.json`](glide-lora/eval_history_v4.json).
 - **`harrier-oss-v1-0.6b-hindsight-v1` (1,083 queries × 4,776 shared docs):** Unprefixed nDCG@10 `68.10%` → **`86.00%`** (`+17.90 pts`), prefixed-vs-unprefixed gap `−3.56` → **`+0.03`** (eliminated), `error_code` R@1 `46.4%` → **`100.0%`**, 3K `long_needle` R@1 `4.5%` → **`92.9%`**. Full curve in [`harrier-lora/eval_history.json`](harrier-lora/eval_history.json).
 
 ---
 
-## Serving Quickstart (Docker Compose)
+## Serving Quickstart (Docker Compose + FastGlide)
 
-### 1. Download Models
+See [`serving/glide/README.md`](serving/glide/README.md) for the standalone **GLiDE v4 + FastGlide Engine Recipe** (including Ampere `sm_86` vs. Blackwell `sm_120` build flags, bare-metal Python usage, and all 13 kernel optimizations).
+
+### 1. Prepare Models
 
 ```bash
 mkdir -p /opt/models/fastino /opt/models/microsoft /opt/models/jinaai
 
-hf download SpaceshipCreative/GLiDE-2B-hindsight-v2 \
-  --local-dir /opt/models/fastino/GLiDE-2B-hindsight-v2
+# Place merged GLiDE-2B-hindsight-v4 weights at /opt/models/fastino/GLiDE-2B-hindsight-v4
+# (reproducible via the GLiDE-2B-hindsight-v4 LoRA recipe below; or download v2 from HuggingFace)
 
 hf download SpaceshipCreative/harrier-oss-v1-0.6b-hindsight-v1 \
   --local-dir /opt/models/microsoft/harrier-oss-v1-0.6b-hindsight-v1
@@ -177,14 +180,15 @@ hf download jinaai/jina-reranker-v3.5 \
 ```bash
 cd serving
 cp .env.example .env
-# Edit .env if binding to a LAN/Tailscale IP or using a non-Blackwell GPU (e.g., TEI_IMAGE_TAG=1.9.4 for A100/H100)
+# .env defaults to GLIDE_MODEL_DIR=fastino/GLiDE-2B-hindsight-v4 + GLIDE_FAST_KERNELS=1 + GLIDE_FAST_ARCH=auto
+# Edit .env if binding to a LAN IP or using a non-Blackwell GPU (e.g., TEI_IMAGE_TAG=1.9.4 for A100/H100)
 docker compose up -d --build
 ```
 
 Verify all three engines:
 
 ```bash
-curl -sf http://127.0.0.1:8001/health   # GLiDE-2B-hindsight-v2 (/v1/systemone)
+curl -sf http://127.0.0.1:8001/health   # GLiDE-2B-hindsight-v4 + FastGlide (/v1/systemone)
 curl -sf http://127.0.0.1:8002/info     # harrier-oss-v1-0.6b-hindsight-v1 (TEI /embed)
 curl -sf http://127.0.0.1:8003/health   # jina-reranker-v3.5 (/v1/rerank)
 ```
@@ -192,7 +196,7 @@ curl -sf http://127.0.0.1:8003/health   # jina-reranker-v3.5 (/v1/rerank)
 ### 3. Point Hindsight at the Stack
 
 ```bash
-# Decision engine (GLiDE-2B-hindsight-v2)
+# Decision engine (GLiDE-2B-hindsight-v4 + FastGlide)
 HINDSIGHT_API_DECISION_MODEL_PROVIDER=hindsight
 HINDSIGHT_API_DECISION_MODEL_BASE_URL=http://<host>:8001
 HINDSIGHT_API_DECISION_MODEL_MODEL=glide-2b
@@ -213,30 +217,39 @@ HINDSIGHT_API_RERANKER_COHERE_MODEL=jinaai/jina-reranker-v3.5
 
 Both training scripts run cleanly on 2× RTX 3090 (48 GiB total VRAM, `torch>=2.14`, `transformers>=5.20`, `peft`, `datasets`, `flash-linear-attention==0.5.2`):
 
-### GLiDE-2B-hindsight-v2 LoRA
+### GLiDE-2B-hindsight-v4 LoRA
 
 ```bash
 cd glide-lora
+
+# 1. Build base v2 & clean-room v3 datasets (strictly train-split only, zero eval overlap)
 python build_public_datasets.py --out-dir data --model-dir /path/to/fastino/GLiDE-2B
 python generate_synthetic_hindsight.py --out-dir data --llm-url http://127.0.0.1:30000
 python build_v2_additions.py --data-dir data --out-dir data_v2
 
+python build_v3_clean_public.py --out-dir data_v3 --model-dir /path/to/fastino/GLiDE-2B
+python generate_v3_teacher_distill.py --out-dir data_v3 --llm-url http://127.0.0.1:30000
+python combine_v3_datasets.py --data-dir data_v3
+
+# 2. Build targeted v4 dataset (v3 + disjoint v2 caps + direct ANLI + 2Wiki/MuSiQue hard skips + coref + expanded base KL anchor)
+python build_v4_dataset.py \
+  --model-dir /path/to/fastino/GLiDE-2B \
+  --v3-dir data_v3 --v2-dir data_v2 --out-dir data_v4 \
+  --local-llm-url http://127.0.0.1:30000 --api-key-file /path/to/api_key
+
+# 3. Train 2-GPU DDP LoRA
 torchrun --nproc_per_node=2 train_glide_lora.py \
   --model-dir /path/to/fastino/GLiDE-2B \
-  --train-file data_v2/train.jsonl --val-file data_v2/val.jsonl \
-  --output-dir runs/glide_hindsight_v2 --epochs 2 --lr 9e-5 \
-  --max-len 8192 --max-batch-tokens 6144 --label-smoothing 0.04 \
+  --train-file data_v4/train.jsonl --val-file data_v4/val.jsonl \
+  --output-dir runs/glide_hindsight_v4 --epochs 2 --lr 8e-5 \
+  --max-len 8192 --max-batch-tokens 6144 --label-smoothing 0.03 \
   --impact-gate-weight 0.50 --impact-fn-weight 2.0 --impact-margin-weight 0.25
 
-python calibrate_temperature.py \
-  --base-model-dir /path/to/fastino/GLiDE-2B \
-  --adapter-dir runs/glide_hindsight_v2/best_adapter \
-  --val-file data_v2/val.jsonl --out-json runs/glide_hindsight_v2/temperature_calibration.json
-
+# 4. Merge to drop-in native BF16 GLiDE checkpoint (T=1.0, wise-alpha=1.0) + logit parity verification
 python merge_and_verify.py \
   --base-model-dir /path/to/fastino/GLiDE-2B \
-  --adapter-dir runs/glide_hindsight_v2/best_adapter \
-  --output-dir /path/to/GLiDE-2B-hindsight-v2 --temperature 0.95
+  --adapter-dir runs/glide_hindsight_v4/best_adapter \
+  --output-dir /path/to/GLiDE-2B-hindsight-v4 --wise-alpha 1.0 --temperature 1.0
 ```
 
 ### Harrier-0.6B-hindsight-v1 LoRA
