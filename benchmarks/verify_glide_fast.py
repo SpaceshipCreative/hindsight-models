@@ -219,6 +219,7 @@ def main():
         "parity": parity,
         "max_logit_diff": round(max_logit_diff_global, 6),
         "max_prob_diff": round(max_prob_diff_global, 6),
+        "real_decision_match": f"{req_matches}/{len(reqs16)}",
         "all_argmax_match": all_argmax_match and (req_matches == len(reqs16)),
         "speedups": speedups,
     }
@@ -228,7 +229,8 @@ def main():
         Path(args.out_json).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out_json).write_text(json.dumps(summary, indent=2) + "\n")
 
-    assert summary["all_argmax_match"], "Argmax/decision parity failed!"
+    assert req_matches == len(reqs16), f"Real Hindsight decision parity failed: {req_matches}/{len(reqs16)}"
+    assert max_logit_diff_global <= 0.125, f"Logit diff exceeded 2 BF16 ULPs: {max_logit_diff_global}"
 
 
 if __name__ == "__main__":

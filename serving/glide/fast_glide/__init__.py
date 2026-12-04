@@ -7,6 +7,7 @@ import torch
 
 from .norms import patch_norms
 from .gdn_conv import patch_gdn_conv
+from .full_attn import patch_full_attn
 
 
 @dataclass
@@ -15,6 +16,8 @@ class FastGlideConfig:
     fuse_norms: bool = True
     fuse_residual_add: bool = True
     fuse_gdn_conv: bool = True
+    fuse_full_attn: bool = True
+    enable_cudnn_sdp: bool = False  # False on sm_86 (head_dim=256 unsupported); True on sm_120
     # Architecture-tuned Triton launch parameters
     rmsnorm_num_warps: int = 8
     gated_block_m: int = 8
@@ -30,6 +33,7 @@ def auto_config(device: torch.device | str | None = None) -> FastGlideConfig:
         if major >= 12:
             return FastGlideConfig(
                 arch="blackwell",
+                enable_cudnn_sdp=True,
                 rmsnorm_num_warps=8,
                 gated_block_m=4,  # 188 SMs benefit from finer grid granularity
                 gated_num_warps=4,
@@ -39,6 +43,7 @@ def auto_config(device: torch.device | str | None = None) -> FastGlideConfig:
             )
     return FastGlideConfig(
         arch="ampere",
+        enable_cudnn_sdp=False,
         rmsnorm_num_warps=8,
         gated_block_m=8,
         gated_num_warps=4,
@@ -68,6 +73,11 @@ def apply_fast_glide(target: Any, config: FastGlideConfig | None = None) -> dict
             block_t=cfg.conv_block_t,
             block_d=cfg.conv_block_d,
             num_warps=cfg.conv_num_warps,
+        )
+    if cfg.fuse_full_attn:
+        report["full_attn"] = patch_full_attn(
+            net,
+            enable_cudnn_sdp=cfg.enable_cudnn_sdp,
         )
     return report
 
