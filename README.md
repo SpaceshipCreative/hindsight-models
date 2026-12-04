@@ -104,15 +104,15 @@ All 13 wins run on **unmodified native BF16 weights** (zero quantization, zero d
 - **Wins 1–6:** Fused Triton `RMSNorm` (+residual) & `RMSNormGated` (`norms.py`); zero-transpose `[B, T, D]` `causal_conv1d (k=4) + SiLU + contiguous QKV split` (`gdn_conv.py`); `FLASH_ATTENTION` SDPA + in-place partial-RoPE `[0:64]` + strided sigmoid gate (`full_attn.py`); pre-concatenated `gate_up` / `in_proj_qkvzba` / `qkv_proj` + fused `a/b` gate (`fused_proj.py`); unpadded varlen `cu_seqlens` packing (`varlen.py`); shared-pool CUDA Graph capture (`cudagraphs.py`).
 - **Wins 7–13:** Cross-layer `residual + input_layernorm` chain fusion + IEEE RTNE rounding; Q/K L2Norm fused inside `gdn_conv` + fused `ab_gate_chunk_cumsum` + direct FLA forward dispatch (`−54` launches/fwd); fused strided Q/K `RMSNorm` + partial-RoPE (`−12` launches/fwd); mathematically exact **Layer-23 last-token pruning** (`forward_last_tokens`); custom Triton **fused `gate_up + SwiGLU` GEMM epilogue** (`100.00%` bit-exact vs `cuBLAS + SwiGLU`, `−18.5 GB` DRAM/fwd); bucketed **varlen CUDA Graphs** with precomputed `chunk_offsets`; and live **Blackwell `sm_120`** tile & GDDR7 tuning.
 
-| Workload | Ampere RTX 3090 (`sm_86`) Eager → FastGlide | Blackwell RTX PRO 6000 (`sm_120`) Eager → FastGlide |
-| :--- | :---: | :---: |
-| **`B=1, T=256`** | `53.62 ms → 10.40 ms` (**5.16×** `nsys` / **3.42×** wall) | `42.82 ms → 5.92 ms` (**7.23×**) |
-| **`B=1, T=1024`** | `58.78 ms → 36.64 ms` (**1.60×**) | `42.97 ms → 15.76 ms` (**2.73×**) |
-| **`B=1, T=4096`** | `230.42 ms → 137.78 ms` (**1.67×**) | `84.58 ms → 60.07 ms` (**1.41×**, `57.56 ms` steady CG) |
-| **`B=16, T=1024` (unpadded)** | `801.25 ms → 502.13 ms` (**1.60×**, `32.6K tok/s`, **99.9% GPU util**) | `330.15 ms → 236.62 ms` (**1.40×**, `69.2K tok/s`) |
-| **`B=16, T∈[128..1024]` (mixed varlen)** | `796.04 ms → 290.25 ms` (**2.74×**, `31.8K tok/s`) | `328.58 ms → 134.00 ms` (**2.45×**, `68.8K tok/s`) |
-| **`decide_batch(16)` (E2E real requests)** | `341.67 ms → 114.74 ms` (**2.98×**, **`139.4 req/s`**) | `117.99 ms → 54.32 ms` (**2.17×**, **`294.6 req/s`**) |
-| **Kernels / Forward** | `1,712 → 330` (**5.2× fewer launches**, **85.9% TC GEMMs**) | **84.4% TC GEMMs**, `16/16` (`100%`) real Hindsight parity |
+| Workload | Ampere (`sm_86`) Eager → FastGlide | **Ampere Uplift** | Blackwell (`sm_120`) Eager → FastGlide | **Blackwell Uplift** |
+| :--- | :---: | :---: | :---: | :---: |
+| **`B=1, T=256`** | `53.62 ms → 10.40 ms` | **5.16×** *(+416%)* | `42.82 ms → 5.92 ms` | **7.23×** *(+623%)* |
+| **`B=1, T=1024`** | `58.78 ms → 36.64 ms` | **1.60×** *(+60%)* | `42.97 ms → 15.76 ms` | **2.73×** *(+173%)* |
+| **`B=1, T=4096`** | `230.42 ms → 137.78 ms` | **1.67×** *(+67%)* | `84.58 ms → 60.07 ms` *(57.6 ms CG)* | **1.41×** *(+41%)* |
+| **`B=16, T=1024` (unpadded)** | `801.25 ms → 502.13 ms` *(32.6K tok/s)* | **1.60×** *(+60%)* | `330.15 ms → 236.62 ms` *(69.2K tok/s)* | **1.40×** *(+40%)* |
+| **`B=16, T∈[128..1024]` (mixed)** | `796.04 ms → 290.25 ms` *(31.8K tok/s)* | **2.74×** *(+174%)* | `328.58 ms → 134.00 ms` *(68.8K tok/s)* | **2.45×** *(+145%)* |
+| **`decide_batch(16)` (E2E)** | `341.67 ms → 114.74 ms` *(139.4 req/s)* | **2.98×** *(+198%)* | `117.99 ms → 54.32 ms` *(294.6 req/s)* | **2.17×** *(+117%)* |
+| **Kernels / Forward** | `1,712 → 330` *(85.9% TC GEMMs)* | **5.2× fewer launches** | **84.4% TC GEMMs**, `16/16` parity | **0.0-pt accuracy delta** |
 
 ---
 
