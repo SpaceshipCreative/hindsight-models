@@ -33,11 +33,16 @@ def _run_varlen_backbone(
     # Precompute FLA chunk_indices ONCE per batch (reused across all 18 GDN layers, avoids 18x syncs)
     chunk_indices = prepare_chunk_indices(cu_seqlens, 64, cu_seqlens_cpu=cu_seqlens_cpu)
     backbone._varlen_ctx = (cu_seqlens, max_seqlen, chunk_indices)
+    last_idx = cu_seqlens[1:].to(torch.long) - 1
     try:
+        if hasattr(backbone, "forward_last_tokens"):
+            h_last = backbone.forward_last_tokens(
+                input_ids=packed_ids, attention_mask=mask, position_ids=pos_ids, last_idx=last_idx
+            )
+            return net.readout(h_last)
         h = backbone(input_ids=packed_ids, attention_mask=mask, position_ids=pos_ids, use_cache=False).last_hidden_state
     finally:
         backbone._varlen_ctx = None
-    last_idx = cu_seqlens[1:].to(torch.long) - 1
     return net.readout(h[0, last_idx])
 
 
@@ -57,14 +62,12 @@ def patch_varlen(target) -> dict[str, bool]:
         B, T = input_ids.shape
         all_valid = bool(padding.all())
         if all_valid:
-            if B == 1:
-                mask = {"full_attention": None, "linear_attention": None}
-                pos = torch.arange(T, device=input_ids.device, dtype=torch.long)[None, :]
-                h = self.backbone(input_ids=input_ids, attention_mask=mask, position_ids=pos, use_cache=False).last_hidden_state
-                return self.readout(h[:, -1])
-            # Equal-length multi-sequence batch: standard fast path (already 0% pad waste!)
             mask = {"full_attention": None, "linear_attention": None}
-            pos = torch.arange(T, device=input_ids.device, dtype=torch.long)[None, :].expand(B, T)
+            pos = torch.arange(T, device=input_ids.device, dtype=torch.long)[None, :]
+            if B > 1:
+                pos = pos.expand(B, T)
+            if hasattr(self.backbone, "forward_last_tokens"):
+                return self.readout(self.backbone.forward_last_tokens(input_ids=input_ids, attention_mask=mask, position_ids=pos))
             h = self.backbone(input_ids=input_ids, attention_mask=mask, position_ids=pos, use_cache=False).last_hidden_state
             return self.readout(h[:, -1])
 
@@ -75,6 +78,8 @@ def patch_varlen(target) -> dict[str, bool]:
             L = int(packed_ids.shape[1])
             mask = {"full_attention": None, "linear_attention": None}
             pos = torch.arange(L, device=input_ids.device, dtype=torch.long)[None, :]
+            if hasattr(self.backbone, "forward_last_tokens"):
+                return self.readout(self.backbone.forward_last_tokens(input_ids=packed_ids, attention_mask=mask, position_ids=pos))
             h = self.backbone(input_ids=packed_ids, attention_mask=mask, position_ids=pos, use_cache=False).last_hidden_state
             return self.readout(h[:, -1])
 
