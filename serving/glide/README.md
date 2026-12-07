@@ -1,21 +1,22 @@
 # AMMiE-2B Inference Engine (`FastGlide`)
 
-Custom Triton and CUDA inference engine and serving container (`ammie-2b-inference-engine`) for **`AMMiE-2B`** (built on `fastino/GLiDE-2B`'s bidirectional Qwen3.5 hybrid backbone). Supports **BF16**, **FP8 (W8A8)**, and **NVFP4 QAD (W4A4)** checkpoints out of the box, delivering up to **`147.1K tok/s`** batched prefill and **`3.62 ms`** single-request latency on Blackwell (`sm_120`).
+Custom Triton and CUDA inference engine and serving container (`ammie-2b-inference-engine`) for **[`SpaceshipCreative/AMMiE-2B`](https://huggingface.co/SpaceshipCreative/AMMiE-2B)** (built on [`fastino/GLiDE-2B`](https://huggingface.co/fastino/GLiDE-2B)'s bidirectional Qwen3.5 hybrid backbone). Supports **[`BF16`](https://huggingface.co/SpaceshipCreative/AMMiE-2B)**, **[`FP8 (W8A8)`](https://huggingface.co/SpaceshipCreative/AMMiE-2B-FP8)**, and **[`NVFP4 QAD (W4A4)`](https://huggingface.co/SpaceshipCreative/AMMiE-2B-NVFP4-QAD)** checkpoints out of the box, delivering up to **`147.1K tok/s`** batched prefill and **`3.62 ms`** single-request latency on Blackwell (`sm_120`).
 
 ---
 
-## Quantization Formats & Paths
+## Published Hugging Face Models & Quantization Tiers
 
-The `ammie-2b-inference-engine` serving container ships with built-in routing for three quantization tiers via `AMMIE_QUANT` (`bf16`, `fp8`, or `nvfp4-qad`):
+The `ammie-2b-inference-engine` serving container ships with built-in routing for all three published **`AMMiE-2B`** Hugging Face checkpoints via `AMMIE_QUANT` (`bf16`, `fp8`, or `nvfp4-qad`):
 
-| `AMMIE_QUANT` | Default Container Path | Disk Size | Supported GPUs | Peak Throughput (`sm_120`) | `B=1, T=256` Latency | Val Accuracy / McNemar `p` vs BF16 |
-| :--- | :--- | :---: | :--- | :---: | :---: | :---: |
-| **`bf16`** *(default)* | `/models/AMMiE-2B` | `3.51 GiB` | Ampere `sm_86+`, Ada, Hopper, Blackwell | `73.3K tok/s` | `5.51 ms` | `95.47%` (reference) |
-| **`fp8`** | `/models/AMMiE-2B-FP8` | `2.28 GiB` `(-35.0%)` | Ada `sm_89+`, Hopper `sm_90`, Blackwell `sm_100/120/121` | **`111.5K tok/s`** (`1.54x`) | **`4.22 ms`** | **`95.38%`** (`p=0.511`, lossless) |
-| **`nvfp4-qad`** | `/models/AMMiE-2B-NVFP4-QAD` | `1.89 GiB` `(-46.1%)` | Blackwell `sm_100/120/121` | **`147.1K tok/s`** (`2.06x`) | **`3.62 ms`** | **`95.16%`** (`p=0.107`, `ECE 3.21%`) |
+| `AMMIE_QUANT` | Hugging Face Checkpoint | Default Container Path | Disk Size | Supported GPUs | Peak Throughput (`sm_120`) | `B=1, T=256` Latency | Val Accuracy / McNemar `p` vs BF16 |
+| :--- | :--- | :--- | :---: | :--- | :---: | :---: | :---: |
+| **`bf16`** *(default)* | **[`SpaceshipCreative/AMMiE-2B`](https://huggingface.co/SpaceshipCreative/AMMiE-2B)** | `/models/AMMiE-2B` | `3.51 GiB` | Ampere `sm_86+`, Ada, Hopper, Blackwell | `73.3K tok/s` | `5.51 ms` | `95.47%` (reference) |
+| **`fp8`** | **[`SpaceshipCreative/AMMiE-2B-FP8`](https://huggingface.co/SpaceshipCreative/AMMiE-2B-FP8)** | `/models/AMMiE-2B-FP8` | `2.28 GiB` `(-35.0%)` | Ada `sm_89+`, Hopper `sm_90`, Blackwell `sm_100/120/121` | **`111.5K tok/s`** (`1.54x`) | **`4.22 ms`** | **`95.38%`** (`p=0.511`, lossless) |
+| **`nvfp4-qad`** | **[`SpaceshipCreative/AMMiE-2B-NVFP4-QAD`](https://huggingface.co/SpaceshipCreative/AMMiE-2B-NVFP4-QAD)** | `/models/AMMiE-2B-NVFP4-QAD` | `1.89 GiB` `(-46.1%)` | Blackwell `sm_100/120/121` | **`147.1K tok/s`** (`2.06x`) | **`3.62 ms`** | **`95.16%`** (`p=0.107`, `ECE 3.21%`) |
 
-* **FP8 (`AMMIE_QUANT=fp8`)** is recommended for Ada/Hopper/Blackwell deployments that want lossless BF16 parity with `1.5x` speedup and `1.23 GiB` lower weight VRAM.
-* **NVFP4 QAD (`AMMIE_QUANT=nvfp4-qad`)** is recommended for Blackwell deployments targeting maximum throughput (`2.0x+` over BF16) and minimum footprint (`1.89 GiB` on disk).
+* **FP8 (`AMMIE_QUANT=fp8`, [`SpaceshipCreative/AMMiE-2B-FP8`](https://huggingface.co/SpaceshipCreative/AMMiE-2B-FP8))** is recommended for Ada/Hopper/Blackwell deployments that want lossless BF16 parity with `1.5x` speedup and `1.23 GiB` lower weight VRAM.
+* **NVFP4 QAD (`AMMIE_QUANT=nvfp4-qad`, [`SpaceshipCreative/AMMiE-2B-NVFP4-QAD`](https://huggingface.co/SpaceshipCreative/AMMiE-2B-NVFP4-QAD))** is recommended for Blackwell deployments targeting maximum throughput (`2.0x+` over BF16) and minimum footprint (`1.89 GiB` on disk).
+* Earlier archived Hindsight checkpoints compatible with this engine (BF16): [`SpaceshipCreative/GLiDE-2B-hindsight-v2`](https://huggingface.co/SpaceshipCreative/GLiDE-2B-hindsight-v2) and [`SpaceshipCreative/GLiDE-2B-hindsight-v1`](https://huggingface.co/SpaceshipCreative/GLiDE-2B-hindsight-v1).
 
 ---
 
@@ -77,7 +78,18 @@ Measured on an idle RTX PRO 6000 Blackwell with fused quantized projections, nat
 
 ## Quickstart
 
-### 1. Docker Compose (Recommended)
+### 1. Download Published Weights from Hugging Face
+
+```bash
+mkdir -p /opt/models/SpaceshipCreative
+
+# Download the quantization tier(s) you want to serve:
+hf download SpaceshipCreative/AMMiE-2B --local-dir /opt/models/SpaceshipCreative/AMMiE-2B
+hf download SpaceshipCreative/AMMiE-2B-FP8 --local-dir /opt/models/SpaceshipCreative/AMMiE-2B-FP8
+hf download SpaceshipCreative/AMMiE-2B-NVFP4-QAD --local-dir /opt/models/SpaceshipCreative/AMMiE-2B-NVFP4-QAD
+```
+
+### 2. Docker Compose (Recommended)
 
 ```bash
 cp .env.example .env
@@ -100,7 +112,7 @@ Verify health and active quantization:
 curl -sf http://127.0.0.1:8001/health
 ```
 
-### 2. Standalone Docker Build & Run
+### 3. Standalone Docker Build & Run
 
 ```bash
 # Blackwell (sm_120) - default CUDA_ARCH_LIST="12.0;12.0+ptx"
@@ -129,7 +141,7 @@ docker run -d --name ammie-2b-inference-engine --restart unless-stopped --gpus a
   ammie-2b-inference-engine:cu130
 ```
 
-### 3. Bare-Metal Python Usage
+### 4. Bare-Metal Python Usage
 
 ```bash
 pip install -e .
@@ -147,7 +159,7 @@ report = apply_fast_glide(glide, auto_config())  # auto-selects sm_86 or sm_100/
 print(report)
 ```
 
-### 4. Point Hindsight at the Engine
+### 5. Point Hindsight at the Engine
 
 ```bash
 HINDSIGHT_API_DECISION_MODEL_PROVIDER=hindsight
@@ -186,8 +198,18 @@ python benchmarks/verify_glide_fast.py \
 
 ---
 
-## Related Repositories & Licensing
+## SpaceshipCreative Agent-Memory Suite & Related Repositories
+
+`AMMiE-2B-Inference-Engine` serves the System One decision engine in the complete 3-model **SpaceshipCreative** Hindsight / Honcho agent-memory stack:
+
+| Role | Hugging Face Model | Params / License | Serving Runtime | Code & Docs |
+| :--- | :--- | :---: | :--- | :--- |
+| **Decision Engine** (`:8001`, *this engine*) | **[`SpaceshipCreative/AMMiE-2B`](https://huggingface.co/SpaceshipCreative/AMMiE-2B)** · [`FP8`](https://huggingface.co/SpaceshipCreative/AMMiE-2B-FP8) · [`NVFP4-QAD`](https://huggingface.co/SpaceshipCreative/AMMiE-2B-NVFP4-QAD) | `1.88B` / Fastino Community | Custom `FastGlide` Triton/CUDA Engine (`3.62 ms`) | [`AMMiE-2B-Inference-Engine`](https://github.com/SpaceshipCreative/AMMiE-2B-Inference-Engine) |
+| **Embedding Engine** (`:8002`) | [`SpaceshipCreative/Spaceship-Embed`](https://huggingface.co/SpaceshipCreative/Spaceship-Embed) | `596M` / MIT | Stock Hugging Face TEI (`1.9.4`, `~1.8 GiB`) or vLLM | [`Spaceship-Embed`](https://github.com/SpaceshipCreative/Spaceship-Embed) |
+| **Reranker Engine** (`:8003`) | [`SpaceshipCreative/Vetti-Rerank-1.5B`](https://huggingface.co/SpaceshipCreative/Vetti-Rerank-1.5B) | `1.54B` / Apache 2.0 | Native `vllm serve` (`/v1/rerank`, `66 ms` @ N=50) | [`hindsight-models`](https://github.com/SpaceshipCreative/hindsight-models) |
+
+## Licensing
 
 - Training pipelines, quantization scripts, datasets, and full multi-engine Hindsight stack: [`SpaceshipCreative/hindsight-models`](https://github.com/SpaceshipCreative/hindsight-models)
 - Engine code, Triton kernels, Dockerfile, and benchmark harness in this repository are **MIT licensed** (see [`LICENSE`](LICENSE)).
-- `AMMiE-2B` model weights are **Built with Fastino GLiDE** and subject to the Fastino Community License.
+- [`SpaceshipCreative/AMMiE-2B`](https://huggingface.co/SpaceshipCreative/AMMiE-2B), [`AMMiE-2B-FP8`](https://huggingface.co/SpaceshipCreative/AMMiE-2B-FP8), and [`AMMiE-2B-NVFP4-QAD`](https://huggingface.co/SpaceshipCreative/AMMiE-2B-NVFP4-QAD) model weights are **Built with Fastino GLiDE** and subject to the Fastino Community License (underlying `Qwen3.5-2B` components remain under Apache 2.0).

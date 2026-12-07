@@ -221,7 +221,7 @@ Because `AMMiE-2B` is a **single-pass bidirectional System One decision model**,
 ```python
 from glide import Glide
 
-model = Glide.from_pretrained("SpaceshipCreative/AMMiE-2B", vision=False)
+model = Glide.from_pretrained("SpaceshipCreative/AMMiE-2B-NVFP4-QAD", vision=False)
 result = model.decide(
     state=(
         "Page topic: billing-core service\n\n"
@@ -258,14 +258,14 @@ git clone https://github.com/SpaceshipCreative/AMMiE-2B-Inference-Engine.git
 cd AMMiE-2B-Inference-Engine
 cp .env.example .env
 # Select quant: bf16 | fp8 | nvfp4-qad
-AMMIE_QUANT=fp8 docker compose up -d --build
+AMMIE_QUANT=nvfp4-qad docker compose up -d --build
 ```
 
 Or run the bundled Python server directly without Docker:
 
 ```bash
-GLIDE_MODEL=SpaceshipCreative/AMMiE-2B GLIDE_VISION=0 \
-    python -m glide.server --model SpaceshipCreative/AMMiE-2B --host 0.0.0.0 --port 8001
+GLIDE_MODEL=SpaceshipCreative/AMMiE-2B-NVFP4-QAD GLIDE_VISION=0 \
+    python -m glide.server --model SpaceshipCreative/AMMiE-2B-NVFP4-QAD --host 0.0.0.0 --port 8001
 ```
 
 Full training scripts, quantization pipelines, and multi-engine Hindsight stack configs are available in [`SpaceshipCreative/hindsight-models`](https://github.com/SpaceshipCreative/hindsight-models).
