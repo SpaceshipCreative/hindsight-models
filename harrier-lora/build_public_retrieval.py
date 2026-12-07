@@ -60,9 +60,11 @@ def build_hotpot_retrieval(rng: random.Random, n_total: int = 3200) -> tuple[lis
         negs = rng.sample(dist_docs, k=min(4, len(dist_docs)))
         item = {
             "id": f"hp_ret_{row['id']}",
+            "group_id": f"hp:{row['id']}",
             "task": "hotpot_multihop",
             "query": q,
             "positive": pos,
+            "positives": [pos],
             "negatives": negs,
             "weight": 1.0,
         }
@@ -108,11 +110,13 @@ def build_squad_retrieval(rng: random.Random, n_total: int = 2400) -> tuple[list
         negs = rng.sample(other_same, k=min(4, len(other_same)))
         item = {
             "id": f"sq_ret_{row['id']}",
+            "group_id": f"sq:{row['id']}",
             "task": "general_en_replay",
             "query": row["question"].strip(),
             "positive": ctx,
+            "positives": [ctx],
             "negatives": negs,
-            "weight": 0.9,
+            "weight": 1.0,
         }
         # Split by article title so no article leaks from train to val!
         (val_out if is_val_key(f"sq_title:{t}", 0.11) else train_out).append(item)
@@ -121,8 +125,42 @@ def build_squad_retrieval(rng: random.Random, n_total: int = 2400) -> tuple[list
     return train_out, val_out
 
 
-def build_long_needle_dataset(rng: random.Random, filler_pool: list[str], n_total: int = 1000) -> tuple[list[dict], list[dict]]:
-    """Build LongEmbed-style needle & passkey retrieval inside 1.5K-4K token haystacks."""
+def _format_needle_and_query(
+    needle_type: int,
+    proj: str,
+    city: str,
+    metric: str,
+    passkey: str,
+    date: str,
+) -> tuple[str, str]:
+    """Build matched (needle, query) pair across 4 diverse templates.
+
+    Crucially, hard negatives MUST use the same `needle_type` so the model cannot
+    cheat via template-matching instead of finding the actual buried needle.
+    """
+    if needle_type == 0:
+        return (
+            f"Important record: The {metric} for Project {proj} in {city} is {passkey}.",
+            f"What is the {metric} for Project {proj} in {city}?",
+        )
+    if needle_type == 1:
+        return (
+            f"Audit log [{date}]: Project {proj} moved its primary archive facility to {city} with verification token {passkey}.",
+            f"Where did Project {proj} move its primary archive facility and what is its verification token?",
+        )
+    if needle_type == 2:
+        return (
+            f"Operations summary ({date}): Site engineers in {city} rotated the {metric} for {proj} to {passkey} after scheduled maintenance.",
+            f"What value was the {metric} for {proj} rotated to in {city}?",
+        )
+    return (
+        f"Compliance memo dated {date}: Before decommissioning the legacy node, {proj} recorded its {metric} at the {city} annex as {passkey}.",
+        f"Which {metric} did {proj} record at the {city} annex?",
+    )
+
+
+def build_long_needle_dataset(rng: random.Random, filler_pool: list[str], n_total: int = 800) -> tuple[list[dict], list[dict]]:
+    """Build LongEmbed-style needle & passkey retrieval inside 1.5K-3.5K token haystacks (no template shortcut)."""
     cities = [
         "Reykjavik", "Valparaiso", "Ljubljana", "Chiang Mai", "Bergen", "Arequipa",
         "Tallinn", "Kanazawa", "Oaxaca", "Ghent", "Salzburg", "Funchal", "Tartu",
@@ -150,38 +188,43 @@ def build_long_needle_dataset(rng: random.Random, filler_pool: list[str], n_tota
         city = rng.choice(cities)
         metric = rng.choice(metrics)
         passkey = f"{rng.randint(100000, 999999)}"
-        needle_type = i % 2
-        if needle_type == 0:
-            needle = f"Important record: The {metric} for Project {proj} in {city} is {passkey}."
-            query = f"What is the {metric} for Project {proj} in {city}?"
-        else:
-            date = f"2026-{rng.randint(1,12):02d}-{rng.randint(1,28):02d}"
-            needle = f"Audit log [{date}]: Project {proj} moved its primary archive facility to {city} with verification token {passkey}."
-            query = f"Where did Project {proj} move its primary archive facility and what is its verification token?"
+        date = f"2026-{rng.randint(1,12):02d}-{rng.randint(1,28):02d}"
+        needle_type = i % 4
+        needle, query = _format_needle_and_query(needle_type, proj, city, metric, passkey, date)
 
-        # Pack 12-26 filler paragraphs (~1,500-3,500 tokens!) and insert needle at random depth (0%..100%)
-        n_paras = rng.randint(12, 24)
+        # Pack 12-22 filler paragraphs (~1,500-3,000 tokens) and insert needle at random depth (0%..100%)
+        n_paras = rng.randint(12, 22)
         paras = rng.sample(fpool, k=min(n_paras, len(fpool)))
         pos_slot = rng.randint(0, len(paras))
         pos_doc = "\n\n".join(paras[:pos_slot] + [needle] + paras[pos_slot:])
 
-        # 3 hard negative long docs: similar length haystacks with DIFFERENT project/passkey needles!
+        # 4 hard negative long docs: SAME template (`needle_type`) and similar length, DIFFERENT project/city/key!
         negs = []
-        for _ in range(3):
+        used_projs = {proj}
+        for _ in range(4):
             nparas = rng.sample(fpool, k=min(n_paras, len(fpool)))
             wrong_proj = rng.choice(projects) + f"-{rng.randint(10, 99)}"
+            while wrong_proj in used_projs:
+                wrong_proj = rng.choice(projects) + f"-{rng.randint(10, 99)}"
+            used_projs.add(wrong_proj)
+            wrong_city = rng.choice([c for c in cities if c != city])
             wrong_key = f"{rng.randint(100000, 999999)}"
-            wrong_needle = f"Important record: The {metric} for Project {wrong_proj} in {rng.choice(cities)} is {wrong_key}."
+            wrong_date = f"2026-{rng.randint(1,12):02d}-{rng.randint(1,28):02d}"
+            wrong_needle, _ = _format_needle_and_query(
+                needle_type, wrong_proj, wrong_city, metric, wrong_key, wrong_date
+            )
             nslot = rng.randint(0, len(nparas))
             negs.append("\n\n".join(nparas[:nslot] + [wrong_needle] + nparas[nslot:]))
 
         item = {
             "id": f"long_needle_{i}",
+            "group_id": f"long_needle:{i}",
             "task": "long_needle",
             "query": query,
             "positive": pos_doc,
+            "positives": [pos_doc],
             "negatives": negs,
-            "weight": 1.35,
+            "weight": 1.0,
         }
         (val_out if is_v else train_out).append(item)
 

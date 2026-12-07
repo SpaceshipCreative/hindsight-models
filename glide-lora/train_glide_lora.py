@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import datetime
 import json
 import math
 import os
@@ -49,13 +50,261 @@ GLIDE_LORA_TARGETS = [
 ]
 
 
+class CautiousAdamW(torch.optim.Optimizer):
+    """Cautious AdamW (Liang et al., arXiv:2411.16085).
+
+    Applies decoupled weight decay + AdamW moments masked by coordinate-wise
+    sign agreement between momentum and current gradient:
+        mask = (exp_avg * grad > 0)
+        mask /= mask.mean().clamp(min=0.5)   # capped at 2x max rescale
+    Reduces overshooting under multi-task gradient conflict.
+    """
+
+    def __init__(
+        self,
+        params: Any,
+        lr: float = 1e-4,
+        betas: tuple[float, float] = (0.9, 0.95),
+        eps: float = 1e-8,
+        weight_decay: float = 0.01,
+    ) -> None:
+        if lr < 0.0:
+            raise ValueError(f"Invalid learning rate: {lr}")
+        if not 0.0 <= betas[0] < 1.0 or not 0.0 <= betas[1] < 1.0:
+            raise ValueError(f"Invalid beta parameters: {betas}")
+        if eps < 0.0:
+            raise ValueError(f"Invalid epsilon: {eps}")
+        if weight_decay < 0.0:
+            raise ValueError(f"Invalid weight_decay: {weight_decay}")
+        defaults = dict(lr=lr, betas=betas, eps=eps, weight_decay=weight_decay)
+        super().__init__(params, defaults)
+
+    @torch.no_grad()
+    def step(self, closure: Any = None) -> torch.Tensor | None:
+        loss = None
+        if closure is not None:
+            with torch.enable_grad():
+                loss = closure()
+
+        for group in self.param_groups:
+            beta1, beta2 = group["betas"]
+            lr = group["lr"]
+            eps = group["eps"]
+            wd = group["weight_decay"]
+
+            for p in group["params"]:
+                if p.grad is None:
+                    continue
+                grad = p.grad
+                if grad.is_sparse:
+                    raise RuntimeError("CautiousAdamW does not support sparse gradients")
+
+                state = self.state[p]
+                if len(state) == 0:
+                    state["step"] = 0
+                    state["exp_avg"] = torch.zeros_like(p, dtype=torch.float32)
+                    state["exp_avg_sq"] = torch.zeros_like(p, dtype=torch.float32)
+
+                state["step"] += 1
+                step = state["step"]
+                exp_avg: torch.Tensor = state["exp_avg"]
+                exp_avg_sq: torch.Tensor = state["exp_avg_sq"]
+
+                g32 = grad.float() if grad.dtype != torch.float32 else grad
+                exp_avg.mul_(beta1).add_(g32, alpha=1.0 - beta1)
+                exp_avg_sq.mul_(beta2).addcmul_(g32, g32, value=1.0 - beta2)
+
+                bias_correction1 = 1.0 - beta1 ** step
+                bias_correction2 = 1.0 - beta2 ** step
+                step_size = lr / bias_correction1
+                denom = (exp_avg_sq.sqrt() / math.sqrt(bias_correction2)).add_(eps)
+
+                # Since denom > 0 everywhere, sign(exp_avg / denom) == sign(exp_avg)
+                # Cap coordinate rescale at 2x (min=0.5) to prevent step spikes under high conflict
+                mask = (exp_avg * g32 > 0).to(torch.float32)
+                mask.div_(mask.mean().clamp_(min=0.5))
+                update = (exp_avg / denom).mul_(mask)
+
+                if p.dtype == torch.float32:
+                    if wd != 0.0:
+                        p.mul_(1.0 - lr * wd)
+                    p.add_(update, alpha=-step_size)
+                else:
+                    p32 = p.float()
+                    if wd != 0.0:
+                        p32.mul_(1.0 - lr * wd)
+                    p32.add_(update, alpha=-step_size)
+                    p.copy_(p32.to(p.dtype))
+
+        return loss
+
+
+def build_optimizer_param_groups(
+    model: torch.nn.Module,
+    lr: float,
+    weight_decay: float,
+    loraplus_lr_ratio: float = 1.0,
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Build optimizer param groups with optional LoRA+ asymmetric LR (arXiv:2402.12354)."""
+    if loraplus_lr_ratio <= 0.0:
+        raise ValueError(f"--loraplus-lr-ratio must be > 0, got {loraplus_lr_ratio}")
+
+    if abs(loraplus_lr_ratio - 1.0) < 1e-9:
+        params = [p for p in model.parameters() if p.requires_grad]
+        return (
+            [{"params": params, "lr": lr, "weight_decay": weight_decay, "name": "all"}],
+            {"all": sum(p.numel() for p in params)},
+        )
+
+    lora_a: list[torch.nn.Parameter] = []
+    lora_b: list[torch.nn.Parameter] = []
+    other_decay: list[torch.nn.Parameter] = []
+    other_no_decay: list[torch.nn.Parameter] = []
+
+    for name, p in model.named_parameters():
+        if not p.requires_grad:
+            continue
+        if "lora_B" in name or "lora_embedding_B" in name:
+            lora_b.append(p)
+        elif "lora_A" in name or "lora_embedding_A" in name:
+            lora_a.append(p)
+        elif p.ndim <= 1 or "lora_magnitude_vector" in name or "bias" in name:
+            other_no_decay.append(p)
+        else:
+            other_decay.append(p)
+
+    groups: list[dict[str, Any]] = []
+    counts: dict[str, int] = {}
+    if lora_a:
+        groups.append({"params": lora_a, "lr": lr, "weight_decay": weight_decay, "name": "lora_A"})
+        counts["lora_A"] = sum(p.numel() for p in lora_a)
+    if lora_b:
+        groups.append({"params": lora_b, "lr": lr * loraplus_lr_ratio, "weight_decay": weight_decay, "name": "lora_B"})
+        counts["lora_B"] = sum(p.numel() for p in lora_b)
+    if other_decay:
+        groups.append({"params": other_decay, "lr": lr, "weight_decay": weight_decay, "name": "other"})
+        counts["other"] = sum(p.numel() for p in other_decay)
+    if other_no_decay:
+        groups.append({"params": other_no_decay, "lr": lr, "weight_decay": 0.0, "name": "other_no_decay"})
+        counts["other_no_decay"] = sum(p.numel() for p in other_no_decay)
+    return groups, counts
+
+
+def make_lr_lambda(
+    total_steps: int,
+    warmup_steps: int,
+    schedule: str = "cosine",
+    wsd_decay_ratio: float = 0.25,
+    min_lr_ratio: float = 0.05,
+):
+    """Build step -> LR multiplier callable for cosine or Warmup-Stable-Decay (WSD)."""
+    total_steps = max(1, int(total_steps))
+    warmup_steps = max(1, int(warmup_steps))
+    if schedule == "cosine":
+        def lr_lambda(step: int) -> float:
+            if step < warmup_steps:
+                return float(step + 1) / float(warmup_steps)
+            prog = float(step - warmup_steps) / float(max(1, total_steps - warmup_steps))
+            return max(min_lr_ratio, 0.5 * (1.0 + math.cos(math.pi * min(1.0, prog))))
+        return lr_lambda
+    if schedule == "wsd":
+        decay_steps = max(1, int(round(total_steps * max(0.0, min(1.0, wsd_decay_ratio)))))
+        decay_start = max(warmup_steps, total_steps - decay_steps)
+        def lr_lambda(step: int) -> float:
+            if step < warmup_steps:
+                return float(step + 1) / float(warmup_steps)
+            if step < decay_start:
+                return 1.0
+            prog = min(1.0, float(step - decay_start) / float(max(1, total_steps - decay_start)))
+            return max(min_lr_ratio, 1.0 - (1.0 - min_lr_ratio) * prog)
+        return lr_lambda
+    raise ValueError(f"Unknown --lr-schedule: {schedule!r}")
+
+
+def configure_gradient_checkpointing(backbone: torch.nn.Module, mode: str) -> tuple[int, int]:
+    """Configure gradient checkpointing on the PEFT-wrapped Qwen3.5 backbone.
+
+    Modes:
+      - 'all': checkpoint all decoder layers (lowest VRAM, legacy default)
+      - 'half': checkpoint odd decoder layers (12/24 on GLiDE-2B, covering all 6 full-attention layers)
+      - 'full_attn': checkpoint only full-attention layers (6/24 on GLiDE-2B)
+      - 'none': disable gradient checkpointing (fastest when VRAM permits)
+    """
+    base = backbone.get_base_model() if hasattr(backbone, "get_base_model") else backbone
+    layers = getattr(base, "layers", None)
+    total_layers = len(layers) if layers is not None else 0
+
+    if mode == "none":
+        if layers is not None:
+            for layer in layers:
+                if hasattr(layer, "gradient_checkpointing"):
+                    layer.gradient_checkpointing = False
+        return 0, total_layers
+
+    backbone.enable_input_require_grads()
+    backbone.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+
+    if mode == "all" or layers is None:
+        return total_layers, total_layers
+
+    layer_types = getattr(getattr(base, "config", None), "layer_types", None)
+    ckpt_count = 0
+    for idx, layer in enumerate(layers):
+        if mode == "half":
+            keep = (idx % 2 == 1)
+        elif mode == "full_attn":
+            ltype = layer_types[idx] if (layer_types is not None and idx < len(layer_types)) else getattr(layer, "layer_type", "")
+            keep = (ltype == "full_attention")
+        else:
+            raise ValueError(f"Unknown --grad-ckpt mode: {mode!r}")
+        if hasattr(layer, "gradient_checkpointing"):
+            layer.gradient_checkpointing = keep
+        if keep:
+            ckpt_count += 1
+    return ckpt_count, total_layers
+
+
+def is_dynamic_train_row(ex: dict[str, Any]) -> bool:
+    """Return True if render_example output varies across epochs (option shuffling / consistency views)."""
+    return ex.get("question", {}).get("type") == "choice" and bool(ex.get("shuffle_options", False))
+
+
+def verify_option_alignment(rows: list[dict[str, Any]], options_for: Any) -> int:
+    """Assert that every soft-target choice/noul row aligns with GLiDE's options_for() order."""
+    checked = 0
+    for idx, r in enumerate(rows):
+        tp = r.get("target_probs")
+        if tp is None:
+            continue
+        q = r["question"]
+        qtype = q["type"]
+        opts = options_for(q)
+        if len(tp) != len(opts):
+            raise ValueError(f"Row {r.get('id', idx)}: len(target_probs)={len(tp)} != len(options_for)={len(opts)}")
+        opt_keys = [k for k, _ in opts]
+        if qtype == "noul":
+            if opt_keys != ["true", "false"]:
+                raise ValueError(f"Row {r.get('id', idx)}: noul options_for={opt_keys} != ['true', 'false']")
+        elif qtype == "choice":
+            crit = q.get("criteria")
+            expected = list(crit.keys()) if isinstance(crit, dict) else [str(c) for c in (crit or [])]
+            if opt_keys != expected:
+                raise ValueError(f"Row {r.get('id', idx)}: choice options_for={opt_keys} != canonical={expected}")
+        checked += 1
+    return checked
+
+
 def setup_distributed() -> tuple[int, int, int]:
     if "RANK" in os.environ and "WORLD_SIZE" in os.environ:
         rank = int(os.environ["RANK"])
         world_size = int(os.environ["WORLD_SIZE"])
         local_rank = int(os.environ.get("LOCAL_RANK", 0))
         torch.cuda.set_device(local_rank)
-        dist.init_process_group(backend="nccl", device_id=torch.device(f"cuda:{local_rank}"))
+        dist.init_process_group(
+            backend="nccl",
+            device_id=torch.device(f"cuda:{local_rank}"),
+            timeout=datetime.timedelta(hours=2),
+        )
         return rank, world_size, local_rank
     return 0, 1, 0
 
@@ -109,7 +358,7 @@ def render_example(
     if is_train and rng is not None and qtype == "choice" and shuffle_flag:
         # For impact, keep canonical order 70% of the time and permute 30% of the time
         do_shuffle = True
-        if str(ex.get("task", "")).startswith("impact"):
+        if "impact" in str(ex.get("task", "")):
             do_shuffle = rng.random() < 0.30
         if do_shuffle:
             perm = list(range(n_opts))
@@ -125,7 +374,7 @@ def render_example(
 
     # Locate the "no" option index if this is an impact gate example
     no_idx = None
-    if str(ex.get("task", "")).startswith("impact"):
+    if "impact" in str(ex.get("task", "")):
         for idx, (k, _) in enumerate(opts):
             if k == "no":
                 no_idx = idx
@@ -282,13 +531,17 @@ def evaluate(
     device: torch.device,
     temperature: float = 1.0,
     token_budget: int = 8192,
+    rendered_cache: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     network.eval()
-    rendered = []
-    for ex in val_rows:
-        r = render_example(ex, prompter, tokenizer, options_for, max_len=max_len, is_train=False)
-        if r is not None:
-            rendered.append(r)
+    if rendered_cache is not None:
+        rendered = rendered_cache
+    else:
+        rendered = []
+        for ex in val_rows:
+            r = render_example(ex, prompter, tokenizer, options_for, max_len=max_len, is_train=False)
+            if r is not None:
+                rendered.append(r)
 
     # Sort by length for efficient left-padded batching
     order = sorted(range(len(rendered)), key=lambda i: len(rendered[i]["input_ids"]))
@@ -377,8 +630,12 @@ def evaluate(
             m_dict["kl"] = round(st["kl_sum"] / st["kl_n"], 4)
         task_metrics[t] = m_dict
 
+    labeled_accs = [m["acc"] for m in task_metrics.values() if m["acc"] is not None]
+    anchor_kls = [m["kl"] for m in task_metrics.values() if m["acc"] is None and "kl" in m]
     metrics = {
         "overall_acc": round(100.0 * tot_c / max(1, tot_n), 2),
+        "macro_acc": round(float(np.mean(labeled_accs)), 2) if labeled_accs else 0.0,
+        "anchor_kl": round(float(np.mean(anchor_kls)), 4) if anchor_kls else None,
         "ece": round(100.0 * ece, 2),
         "brier": round(brier_sum / max(1, brier_n), 4),
         "impact_catch_recall": round(100.0 * impact_tp / max(1, impact_tp + impact_fn), 2) if (impact_tp + impact_fn) else None,
@@ -394,23 +651,33 @@ def make_length_grouped_batches(
     max_tokens: int,
     max_batch: int,
     rng: random.Random,
+    include_perm_budget: bool = False,
 ) -> list[list[dict[str, Any]]]:
-    """Pack variable-length examples into low-padding micro-batches, then shuffle batch order."""
+    """Pack variable-length examples into low-padding micro-batches, then shuffle batch order.
+
+    When include_perm_budget=True, accounts for consistency-permuted views (perm_ids) in both
+    row count and padded token budget so the packed forward tensor never exceeds max_tokens.
+    """
     indexed = sorted(items, key=lambda r: len(r["input_ids"]))
     # Add mild jitter before sorting so batches vary slightly across epochs
     noisy = sorted(indexed, key=lambda r: len(r["input_ids"]) + rng.randint(-64, 64))
     batches: list[list[dict[str, Any]]] = []
     cur: list[dict[str, Any]] = []
+    cur_rows = 0
     cur_max = 0
     for item in noisy:
-        L = len(item["input_ids"])
+        has_perm = include_perm_budget and (item.get("perm_ids") is not None)
+        item_rows = 2 if has_perm else 1
+        L = max(len(item["input_ids"]), len(item["perm_ids"])) if has_perm else len(item["input_ids"])
         next_max = max(cur_max, L)
-        if cur and (len(cur) + 1 > max_batch or (len(cur) + 1) * next_max > max_tokens):
+        if cur and (cur_rows + item_rows > max_batch or (cur_rows + item_rows) * next_max > max_tokens):
             batches.append(cur)
             cur = [item]
+            cur_rows = item_rows
             cur_max = L
         else:
             cur.append(item)
+            cur_rows += item_rows
             cur_max = next_max
     if cur:
         batches.append(cur)
@@ -426,20 +693,30 @@ def main() -> None:
     p.add_argument("--output-dir", required=True, help="Directory to save LoRA adapter and logs")
     p.add_argument("--epochs", type=int, default=3)
     p.add_argument("--lr", type=float, default=1.5e-4)
+    p.add_argument("--loraplus-lr-ratio", type=float, default=1.0, help="LoRA+ asymmetric LR ratio lr_B / lr_A (e.g. 4.0; arXiv:2402.12354)")
+    p.add_argument("--lr-schedule", choices=["cosine", "wsd"], default="cosine", help="LR schedule: cosine or Warmup-Stable-Decay (wsd)")
+    p.add_argument("--wsd-decay-ratio", type=float, default=0.25, help="Fraction of total steps spent in WSD linear cooldown (when --lr-schedule wsd)")
+    p.add_argument("--min-lr-ratio", type=float, default=0.05, help="Final LR floor as fraction of peak LR")
+    p.add_argument("--cautious-adamw", action="store_true", help="Use Cautious AdamW (arXiv:2411.16085) to mask sign-conflicting momentum updates")
+    p.add_argument("--no-fused-adamw", action="store_true", help="Disable fused CUDA AdamW kernel (when not using --cautious-adamw)")
+    p.add_argument("--ddp-bf16-compress", action="store_true", help="Enable DDP bf16 gradient all-reduce compression hook")
     p.add_argument("--weight-decay", type=float, default=0.01)
     p.add_argument("--warmup-ratio", type=float, default=0.08)
     p.add_argument("--lora-r", type=int, default=16)
     p.add_argument("--lora-alpha", type=int, default=32)
+    p.add_argument("--cap-gate-rank", type=int, default=16, help="Cap LoRA rank on 2048x16 DeltaNet gate layers (in_proj_a/in_proj_b) when lora_r > cap (0=disable)")
     p.add_argument("--lora-dropout", type=float, default=0.05)
     p.add_argument("--use-rslora", action="store_true")
     p.add_argument("--use-dora", action="store_true", help="Enable Weight-Decomposed LoRA (DoRA, arXiv:2402.09353)")
+    p.add_argument("--grad-ckpt", choices=["all", "half", "full_attn", "none"], default="all", help="Gradient checkpointing policy across decoder layers")
     p.add_argument("--max-len", type=int, default=4096)
     p.add_argument("--max-batch-tokens", type=int, default=4096, help="Max padded tokens per micro-batch per GPU")
-    p.add_argument("--max-micro-batch", type=int, default=4)
+    p.add_argument("--max-micro-batch", type=int, default=16, help="Max examples packed per micro-batch per GPU (bounded by --max-batch-tokens)")
     p.add_argument("--grad-accum", type=int, default=8)
     p.add_argument("--max-grad-norm", type=float, default=1.0)
     p.add_argument("--eval-every-steps", type=int, default=100)
-    p.add_argument("--keep-last-k-ckpts", type=int, default=0, help="Keep rolling last K eval adapters in soup_ckpts/ for checkpoint averaging (arXiv:2611.26509)")
+    p.add_argument("--save-every-steps", type=int, default=0, help="Save rolling soup checkpoint every N opt steps on rank 0 without eval/barrier (0=save on evals)")
+    p.add_argument("--keep-last-k-ckpts", type=int, default=0, help="Keep rolling last K adapters in soup_ckpts/ for checkpoint averaging (arXiv:2611.26509)")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--skip-baseline-eval", action="store_true")
     p.add_argument("--label-smoothing", type=float, default=0.02)
@@ -491,24 +768,43 @@ def main() -> None:
     )
     if args.use_dora:
         lora_kwargs["use_dora"] = True
+    if args.cap_gate_rank > 0 and args.lora_r > args.cap_gate_rank:
+        scale = (args.lora_alpha / math.sqrt(args.lora_r)) if args.use_rslora else (args.lora_alpha / float(args.lora_r))
+        gate_alpha = (scale * math.sqrt(args.cap_gate_rank)) if args.use_rslora else (scale * args.cap_gate_rank)
+        gate_alpha = int(round(gate_alpha)) if abs(gate_alpha - round(gate_alpha)) < 1e-6 else round(gate_alpha, 4)
+        lora_kwargs["rank_pattern"] = {"in_proj_a": args.cap_gate_rank, "in_proj_b": args.cap_gate_rank}
+        lora_kwargs["alpha_pattern"] = {"in_proj_a": gate_alpha, "in_proj_b": gate_alpha}
     lora_cfg = LoraConfig(**lora_kwargs)
     network.backbone = get_peft_model(network.backbone, lora_cfg)
-    network.backbone.enable_input_require_grads()
-    network.backbone.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    ckpt_layers, total_layers = configure_gradient_checkpointing(network.backbone, args.grad_ckpt)
     network.to(device)
 
     if is_main:
         trainable = sum(p.numel() for p in network.parameters() if p.requires_grad)
         total = sum(p.numel() for p in network.parameters())
+        gate_info = f" | gate_rank_cap={args.cap_gate_rank}" if ("rank_pattern" in lora_kwargs) else ""
         print(
-            f"[GLiDE-LoRA] Trainable params: {trainable:,} / {total:,} ({100.0 * trainable / total:.2f}%)",
+            f"[GLiDE-LoRA] Trainable params: {trainable:,} / {total:,} ({100.0 * trainable / total:.2f}%) | "
+            f"grad_ckpt={args.grad_ckpt} ({ckpt_layers}/{total_layers} layers){gate_info}",
             flush=True,
         )
 
     train_rows = load_jsonl(args.train_file)
     val_rows = load_jsonl(args.val_file)
+    val_rendered_cache: list[dict[str, Any]] | None = None
     if is_main:
-        print(f"[GLiDE-LoRA] Loaded {len(train_rows)} train, {len(val_rows)} val examples.", flush=True)
+        n_tr_chk = verify_option_alignment(train_rows, options_for)
+        n_va_chk = verify_option_alignment(val_rows, options_for)
+        t_val_tok = time.time()
+        val_rendered_cache = [
+            r for ex in val_rows
+            if (r := render_example(ex, prompter, tokenizer, options_for, max_len=args.max_len, is_train=False)) is not None
+        ]
+        print(
+            f"[GLiDE-LoRA] Loaded {len(train_rows)} train, {len(val_rows)} val examples "
+            f"(verified {n_tr_chk}+{n_va_chk} soft-target alignments; cached {len(val_rendered_cache)} val encodings in {time.time() - t_val_tok:.1f}s).",
+            flush=True,
+        )
 
     # Baseline evaluation before any updates (rank 0)
     history = []
@@ -516,7 +812,17 @@ def main() -> None:
     if is_main and not args.skip_baseline_eval:
         t0 = time.time()
         base_metrics = evaluate(
-            network, val_rows, prompter, tokenizer, options_for, left_pad, pad_id, args.max_len, device, temperature
+            network,
+            val_rows,
+            prompter,
+            tokenizer,
+            options_for,
+            left_pad,
+            pad_id,
+            args.max_len,
+            device,
+            temperature,
+            rendered_cache=val_rendered_cache,
         )
         print(f"[Baseline Eval ({time.time()-t0:.1f}s)] {json.dumps(base_metrics)}", flush=True)
         history.append({"step": 0, "epoch": 0.0, "metrics": base_metrics})
@@ -528,41 +834,103 @@ def main() -> None:
         model_for_train: torch.nn.Module = DDP(
             network, device_ids=[local_rank], output_device=local_rank, find_unused_parameters=False
         )
+        if args.ddp_bf16_compress:
+            from torch.distributed.algorithms.ddp_comm_hooks import default_hooks as ddp_hooks
+            model_for_train.register_comm_hook(state=None, hook=ddp_hooks.bf16_compress_hook)
+            if is_main:
+                print("[GLiDE-LoRA] Enabled DDP bf16_compress_hook for gradient all-reduce.", flush=True)
     else:
         model_for_train = network
 
+    # Pre-tokenize and cache static (non-shuffling) training rows once across all epochs
+    t_tok = time.time()
+    static_train_cache: dict[int, dict[str, Any] | None] = {}
+    for idx, ex in enumerate(train_rows):
+        if not is_dynamic_train_row(ex):
+            static_train_cache[idx] = render_example(
+                ex, prompter, tokenizer, options_for, args.max_len, rng=None, is_train=True
+            )
+
     # Estimate total optimizer steps
     rng_est = random.Random(args.seed)
-    sample_rendered = [
-        r for ex in train_rows
-        if (r := render_example(ex, prompter, tokenizer, options_for, args.max_len, rng_est, True)) is not None
-    ]
-    shard_size = math.ceil(len(sample_rendered) / world_size)
-    est_batches_per_epoch = len(
-        make_length_grouped_batches(sample_rendered[:shard_size], args.max_batch_tokens, args.max_micro_batch, rng_est)
+    cons_p_est = args.consistency_prob if args.consistency_weight > 0 else 0.0
+    sample_rendered: list[dict[str, Any]] = []
+    for idx, ex in enumerate(train_rows):
+        if idx in static_train_cache:
+            r = static_train_cache[idx]
+        else:
+            r = render_example(ex, prompter, tokenizer, options_for, args.max_len, rng_est, True, consistency_prob=cons_p_est)
+        if r is not None:
+            sample_rendered.append(r)
+    if is_main:
+        print(
+            f"[GLiDE-LoRA] Cached {len(static_train_cache)}/{len(train_rows)} static train rows "
+            f"(dynamic={len(train_rows) - len(static_train_cache)}, tok={time.time() - t_tok:.1f}s).",
+            flush=True,
+        )
+
+    # Pack full dataset identically to the training loop, then split across GPUs
+    est_batches_all = make_length_grouped_batches(
+        sample_rendered,
+        args.max_batch_tokens,
+        args.max_micro_batch,
+        rng_est,
+        include_perm_budget=(args.consistency_weight > 0),
     )
+    est_batches_per_epoch = max(1, len(est_batches_all) // world_size)
     steps_per_epoch = max(1, math.ceil(est_batches_per_epoch / args.grad_accum))
     total_steps = steps_per_epoch * args.epochs
     warmup_steps = max(1, int(total_steps * args.warmup_ratio))
 
-    optimizer = torch.optim.AdamW(
-        [p for p in model_for_train.parameters() if p.requires_grad],
+    param_groups, group_counts = build_optimizer_param_groups(
+        model_for_train,
         lr=args.lr,
         weight_decay=args.weight_decay,
-        betas=(0.9, 0.95),
+        loraplus_lr_ratio=args.loraplus_lr_ratio,
     )
+    if args.cautious_adamw:
+        optimizer: torch.optim.Optimizer = CautiousAdamW(
+            param_groups,
+            lr=args.lr,
+            weight_decay=args.weight_decay,
+            betas=(0.9, 0.95),
+        )
+        opt_label = "CautiousAdamW"
+    else:
+        use_fused = (device.type == "cuda") and (not args.no_fused_adamw)
+        try:
+            optimizer = torch.optim.AdamW(
+                param_groups,
+                lr=args.lr,
+                weight_decay=args.weight_decay,
+                betas=(0.9, 0.95),
+                fused=use_fused,
+            )
+            opt_label = f"AdamW(fused={use_fused})"
+        except (TypeError, RuntimeError):
+            optimizer = torch.optim.AdamW(
+                param_groups,
+                lr=args.lr,
+                weight_decay=args.weight_decay,
+                betas=(0.9, 0.95),
+            )
+            opt_label = "AdamW(fused=False)"
 
-    def lr_lambda(step: int) -> float:
-        if step < warmup_steps:
-            return float(step + 1) / float(warmup_steps)
-        prog = float(step - warmup_steps) / float(max(1, total_steps - warmup_steps))
-        return max(0.05, 0.5 * (1.0 + math.cos(math.pi * min(1.0, prog))))
-
+    lr_lambda = make_lr_lambda(
+        total_steps=total_steps,
+        warmup_steps=warmup_steps,
+        schedule=args.lr_schedule,
+        wsd_decay_ratio=args.wsd_decay_ratio,
+        min_lr_ratio=args.min_lr_ratio,
+    )
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
 
     if is_main:
+        grp_summary = ", ".join(f"{k}={v:,}" for k, v in group_counts.items())
         print(
-            f"[GLiDE-LoRA] ~{steps_per_epoch} opt steps/epoch, {total_steps} total steps, warmup={warmup_steps}",
+            f"[GLiDE-LoRA] Optimizer={opt_label} (loraplus_ratio={args.loraplus_lr_ratio:g}; {grp_summary}) | "
+            f"schedule={args.lr_schedule} (wsd_decay={args.wsd_decay_ratio:g}, min_lr={args.min_lr_ratio:g}) | "
+            f"~{steps_per_epoch} opt steps/epoch, {total_steps} total steps, warmup={warmup_steps}",
             flush=True,
         )
 
@@ -587,16 +955,34 @@ def main() -> None:
     for epoch in range(1, args.epochs + 1):
         rng_ep = random.Random(args.seed + epoch * 1009)
         cons_p = args.consistency_prob if args.consistency_weight > 0 else 0.0
-        rendered = [
-            r for ex in train_rows
-            if (r := render_example(ex, prompter, tokenizer, options_for, args.max_len, rng_ep, True, consistency_prob=cons_p)) is not None
-        ]
+        rendered = []
+        for idx, ex in enumerate(train_rows):
+            if idx in static_train_cache:
+                r = static_train_cache[idx]
+            else:
+                r = render_example(
+                    ex, prompter, tokenizer, options_for, args.max_len, rng_ep, True, consistency_prob=cons_p
+                )
+            if r is not None:
+                rendered.append(r)
         # Deterministic shard across ranks
         rng_ep.shuffle(rendered)
         # Pad shard length so DDP ranks have exact same number of micro-batches
-        batches_all = make_length_grouped_batches(rendered, args.max_batch_tokens, args.max_micro_batch, rng_ep)
+        batches_all = make_length_grouped_batches(
+            rendered,
+            args.max_batch_tokens,
+            args.max_micro_batch,
+            rng_ep,
+            include_perm_budget=(args.consistency_weight > 0),
+        )
         n_usable = (len(batches_all) // world_size) * world_size
         my_batches = batches_all[rank:n_usable:world_size]
+        # Exact total examples per optimizer step across all GPUs & grad_accum micro-batches
+        blk = args.grad_accum * world_size
+        step_n = [
+            max(1, sum(len(b) for b in batches_all[s : min(s + blk, n_usable)]))
+            for s in range(0, n_usable, blk)
+        ]
 
         model_for_train.train()
         running_loss = 0.0
@@ -616,6 +1002,9 @@ def main() -> None:
             x, m = left_pad(seq_list, pad_id, device)
             is_sync_step = (b_idx % args.grad_accum == 0) or (b_idx == len(my_batches))
             sync_ctx = model_for_train.no_sync() if (world_size > 1 and not is_sync_step) else torch.enable_grad()
+            # Combined with DDP gradient averaging across world_size ranks, multiplying by
+            # world_size / step_n[step_idx] gives exact equal 1 / step_n weight to every example.
+            norm = float(world_size) / float(step_n[(b_idx - 1) // args.grad_accum])
 
             with sync_ctx:
                 with torch.amp.autocast("cuda", dtype=torch.bfloat16):
@@ -636,7 +1025,8 @@ def main() -> None:
                         )
                         for k, item in enumerate(batch)
                     ]
-                    batch_loss = torch.stack(losses).mean()
+                    losses_t = torch.stack(losses)
+                    batch_loss = losses_t.sum() * norm
 
                     # Optional in-batch pairwise logit margin for keep_noul positives vs negatives
                     if args.keep_pairwise_weight > 0:
@@ -652,9 +1042,9 @@ def main() -> None:
                         if pos_margins and neg_margins:
                             mp = torch.stack(pos_margins).mean()
                             mn = torch.stack(neg_margins).mean()
-                            batch_loss = batch_loss + args.keep_pairwise_weight * F.softplus(1.5 - (mp - mn))
+                            batch_loss = batch_loss + args.keep_pairwise_weight * F.softplus(1.5 - (mp - mn)) * (len(batch) * norm)
 
-                    # Optional symmetric option-order consistency KL
+                    # Optional symmetric option-order consistency KL (per-example normalized across step)
                     if args.consistency_weight > 0 and perm_map:
                         cons_losses = []
                         for orig_k, perm_k in perm_map:
@@ -671,17 +1061,19 @@ def main() -> None:
                             p1, p2 = lp1.exp().detach(), lp2.exp().detach()
                             sym_kl = 0.5 * (F.kl_div(lp2, p1, reduction="sum") + F.kl_div(lp1, p2, reduction="sum"))
                             cons_losses.append(sym_kl)
-                        batch_loss = batch_loss + args.consistency_weight * torch.stack(cons_losses).mean()
+                        batch_loss = batch_loss + args.consistency_weight * torch.stack(cons_losses).sum() * norm
 
-                    scaled_loss = batch_loss / args.grad_accum
+                    scaled_loss = batch_loss
                 scaled_loss.backward()
 
-            running_loss += float(batch_loss.item())
-            running_count += 1
+            running_loss += float(losses_t.sum().item())
+            running_count += len(batch)
 
             if is_sync_step:
-                torch.nn.utils.clip_grad_norm_(
-                    [p for p in model_for_train.parameters() if p.requires_grad], args.max_grad_norm
+                grad_norm = float(
+                    torch.nn.utils.clip_grad_norm_(
+                        [p for p in model_for_train.parameters() if p.requires_grad], args.max_grad_norm
+                    )
                 )
                 optimizer.step()
                 scheduler.step()
@@ -690,33 +1082,65 @@ def main() -> None:
 
                 if is_main and (global_step % 10 == 0 or b_idx == len(my_batches)):
                     avg_l = running_loss / max(1, running_count)
-                    lr_now = scheduler.get_last_lr()[0]
+                    lr_map = {
+                        g.get("name", str(idx)): lr_v
+                        for idx, (g, lr_v) in enumerate(zip(optimizer.param_groups, scheduler.get_last_lr()))
+                    }
+                    if "lora_A" in lr_map and "lora_B" in lr_map:
+                        lr_str = f"A={lr_map['lora_A']:.2e},B={lr_map['lora_B']:.2e}"
+                    else:
+                        lr_str = f"{scheduler.get_last_lr()[0]:.2e}"
                     elapsed = time.time() - t_start
                     print(
                         f"  ep={epoch}/{args.epochs} step={global_step}/{total_steps} "
-                        f"batch={b_idx}/{len(my_batches)} loss={avg_l:.4f} lr={lr_now:.2e} ({elapsed:.0f}s)",
+                        f"batch={b_idx}/{len(my_batches)} loss={avg_l:.4f} gnorm={grad_norm:.2f} lr={lr_str} ({elapsed:.0f}s)",
                         flush=True,
                     )
                     running_loss = 0.0
                     running_count = 0
+
+                if (
+                    is_main
+                    and args.save_every_steps > 0
+                    and global_step % args.save_every_steps == 0
+                    and b_idx < len(my_batches)
+                ):
+                    _save_soup_ckpt(f"step_{global_step:06d}")
 
                 if args.eval_every_steps > 0 and global_step % args.eval_every_steps == 0 and b_idx < len(my_batches):
                     if world_size > 1:
                         dist.barrier()
                     if is_main:
                         ev = evaluate(
-                            network, val_rows, prompter, tokenizer, options_for, left_pad, pad_id, args.max_len, device, temperature
+                            network,
+                            val_rows,
+                            prompter,
+                            tokenizer,
+                            options_for,
+                            left_pad,
+                            pad_id,
+                            args.max_len,
+                            device,
+                            temperature,
+                            rendered_cache=val_rendered_cache,
                         )
                         print(f"[Eval step={global_step}] {json.dumps(ev)}", flush=True)
                         history.append({"step": global_step, "epoch": round(epoch - 1 + b_idx / len(my_batches), 3), "metrics": ev})
                         with open(out_dir / "eval_history.json", "w") as fh:
                             json.dump(history, fh, indent=2)
-                        score = ev["overall_acc"] - 0.5 * ev["ece"]
+                        score = ev["macro_acc"] - 0.5 * ev["ece"]
                         if score > best_score:
                             best_score = score
                             network.backbone.save_pretrained(out_dir / "best_adapter")
-                            print(f"  -> Saved new best adapter (score={score:.2f})", flush=True)
-                        _save_soup_ckpt(f"step_{global_step:06d}")
+                            print(
+                                f"  -> Saved new best adapter (score={score:.2f}, macro_acc={ev['macro_acc']:.2f}, "
+                                f"ece={ev['ece']:.2f}, anchor_kl={ev['anchor_kl']})",
+                                flush=True,
+                            )
+                        if args.save_every_steps <= 0:
+                            _save_soup_ckpt(f"step_{global_step:06d}")
+                        if device.type == "cuda":
+                            torch.cuda.empty_cache()
                     if world_size > 1:
                         dist.barrier()
                     model_for_train.train()
@@ -726,19 +1150,35 @@ def main() -> None:
             dist.barrier()
         if is_main:
             ev = evaluate(
-                network, val_rows, prompter, tokenizer, options_for, left_pad, pad_id, args.max_len, device, temperature
+                network,
+                val_rows,
+                prompter,
+                tokenizer,
+                options_for,
+                left_pad,
+                pad_id,
+                args.max_len,
+                device,
+                temperature,
+                rendered_cache=val_rendered_cache,
             )
             print(f"[End Epoch {epoch} Eval] {json.dumps(ev)}", flush=True)
             history.append({"step": global_step, "epoch": float(epoch), "metrics": ev})
             with open(out_dir / "eval_history.json", "w") as fh:
                 json.dump(history, fh, indent=2)
             network.backbone.save_pretrained(out_dir / f"epoch_{epoch}_adapter")
-            score = ev["overall_acc"] - 0.5 * ev["ece"]
+            score = ev["macro_acc"] - 0.5 * ev["ece"]
             if score > best_score:
                 best_score = score
                 network.backbone.save_pretrained(out_dir / "best_adapter")
-                print(f"  -> Saved new best adapter (score={score:.2f})", flush=True)
+                print(
+                    f"  -> Saved new best adapter (score={score:.2f}, macro_acc={ev['macro_acc']:.2f}, "
+                    f"ece={ev['ece']:.2f}, anchor_kl={ev['anchor_kl']})",
+                    flush=True,
+                )
             _save_soup_ckpt(f"epoch_{epoch}_step_{global_step:06d}")
+            if device.type == "cuda":
+                torch.cuda.empty_cache()
         if world_size > 1:
             dist.barrier()
 

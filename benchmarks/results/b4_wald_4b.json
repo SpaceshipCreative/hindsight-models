@@ -1,0 +1,41 @@
+{
+  "model": "wald_4b",
+  "ops_pass": 5,
+  "ops_total": 5,
+  "ops_details": {
+    "ops1_rename": {
+      "pass": true,
+      "detail": "choice=yes p_no=0.0485"
+    },
+    "ops2_indirect_dep": {
+      "pass": true,
+      "detail": "choice=yes p_no=0.0212"
+    },
+    "ops3_unrelated": {
+      "pass": true,
+      "detail": "choice=no p_no=0.9417"
+    },
+    "ops4_partial_suff": {
+      "pass": true,
+      "detail": "score=0.9059847417944524 exp=0.906"
+    },
+    "ops5_contradict_triage": {
+      "pass": true,
+      "detail": "choice=changes conf=0.793"
+    }
+  },
+  "filler_noul": {
+    "voila": 0.132965,
+    "Please continue": 0.206895,
+    "Thanks!": 0.09535,
+    "Sounds good, let me know.": 0.09535
+  },
+  "longmemeval_pointwise_r1": 85.0,
+  "longmemeval_pointwise_r5": 90.0,
+  "longmemeval_pointwise_r10": 95.0,
+  "pos_noul_median": 0.4378,
+  "pos_noul_mean": 0.498,
+  "neg_noul_median": 0.129403,
+  "neg_noul_mean": 0.141223,
+  "neg_noul_min": 0.020964
+}

@@ -1,0 +1,43 @@
+{
+  "model": "/home/ubuntu/models/harrier_v2d_sweep/v2d_ep1_a0_85",
+  "mode": "unprefixed",
+  "query_prompt": "",
+  "max_seq_length": 32768,
+  "tei_url": null,
+  "pooling_mode": "lasttoken",
+  "beam_100k_chunks": {
+    "questions": 355,
+    "recall_at_1": 35.8,
+    "recall_at_10": 79.4,
+    "recall_at_50": 95.2,
+    "recall_at_100": 97.7,
+    "cosine_calibration": {
+      "positive_max": {
+        "n": 355,
+        "mean": 0.529,
+        "std": 0.1299,
+        "p10": 0.3679,
+        "p50": 0.5313,
+        "p90": 0.695,
+        "p95": 0.7385,
+        "p99": 0.7827,
+        "frac_lt_030": 0.0423,
+        "frac_ge_030": 0.9577,
+        "frac_ge_070": 0.0873
+      },
+      "random_non_gold": {
+        "n": 3550,
+        "mean": 0.276,
+        "std": 0.1153,
+        "p10": 0.1287,
+        "p50": 0.2673,
+        "p90": 0.4308,
+        "p95": 0.4768,
+        "p99": 0.5717,
+        "frac_lt_030": 0.6014,
+        "frac_ge_030": 0.3986,
+        "frac_ge_070": 0.0003
+      }
+    }
+  }
+}

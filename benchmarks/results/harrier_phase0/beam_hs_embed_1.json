@@ -1,0 +1,107 @@
+{
+  "model": "/home/ubuntu/models/hindsight-ai/hs-embed-1",
+  "mode": "unprefixed",
+  "query_prompt": "",
+  "max_seq_length": 32768,
+  "tei_url": null,
+  "pooling_mode": "mean",
+  "beam_100k_chunks": {
+    "questions": 355,
+    "recall_at_1": 34.4,
+    "recall_at_10": 69.9,
+    "recall_at_50": 91.3,
+    "recall_at_100": 96.3,
+    "cosine_calibration": {
+      "positive_max": {
+        "n": 355,
+        "mean": 0.5825,
+        "std": 0.1377,
+        "p10": 0.4138,
+        "p50": 0.5857,
+        "p90": 0.7598,
+        "p95": 0.7864,
+        "p99": 0.8422,
+        "frac_ge_030": 0.969,
+        "frac_ge_070": 0.231
+      },
+      "random_non_gold": {
+        "n": 3550,
+        "mean": 0.3504,
+        "std": 0.1175,
+        "p10": 0.2031,
+        "p50": 0.3456,
+        "p90": 0.5068,
+        "p95": 0.5586,
+        "p99": 0.6434,
+        "frac_ge_030": 0.6479,
+        "frac_ge_070": 0.0028
+      }
+    }
+  },
+  "beam_1m_chunks": {
+    "questions": 625,
+    "recall_at_1": 29.0,
+    "recall_at_10": 64.2,
+    "recall_at_50": 85.6,
+    "recall_at_100": 90.2,
+    "cosine_calibration": {
+      "positive_max": {
+        "n": 625,
+        "mean": 0.6181,
+        "std": 0.126,
+        "p10": 0.4533,
+        "p50": 0.6352,
+        "p90": 0.7721,
+        "p95": 0.8026,
+        "p99": 0.8491,
+        "frac_ge_030": 0.9888,
+        "frac_ge_070": 0.2848
+      },
+      "random_non_gold": {
+        "n": 6250,
+        "mean": 0.3191,
+        "std": 0.1111,
+        "p10": 0.182,
+        "p50": 0.3135,
+        "p90": 0.4641,
+        "p95": 0.5152,
+        "p99": 0.6203,
+        "frac_ge_030": 0.5514,
+        "frac_ge_070": 0.0016
+      }
+    }
+  },
+  "beam_1m_turns": {
+    "questions": 625,
+    "recall_at_1": 32.3,
+    "recall_at_10": 67.5,
+    "recall_at_50": 86.2,
+    "recall_at_100": 90.7,
+    "cosine_calibration": {
+      "positive_max": {
+        "n": 625,
+        "mean": 0.6307,
+        "std": 0.1263,
+        "p10": 0.4632,
+        "p50": 0.6457,
+        "p90": 0.7896,
+        "p95": 0.8161,
+        "p99": 0.8571,
+        "frac_ge_030": 0.9936,
+        "frac_ge_070": 0.3264
+      },
+      "random_non_gold": {
+        "n": 6250,
+        "mean": 0.3175,
+        "std": 0.1116,
+        "p10": 0.1807,
+        "p50": 0.3109,
+        "p90": 0.4643,
+        "p95": 0.5153,
+        "p99": 0.6068,
+        "frac_ge_030": 0.5426,
+        "frac_ge_070": 0.0016
+      }
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "model": "ammie_nvfp4",
+  "ops_pass": 5,
+  "ops_total": 5,
+  "ops_details": {
+    "ops1_rename": {
+      "pass": true,
+      "detail": "choice=yes p_no=0.0037"
+    },
+    "ops2_indirect_dep": {
+      "pass": true,
+      "detail": "choice=depends p_no=0.0054"
+    },
+    "ops3_unrelated": {
+      "pass": true,
+      "detail": "choice=no p_no=0.9855"
+    },
+    "ops4_partial_suff": {
+      "pass": true,
+      "detail": "score=1 exp=0.975"
+    },
+    "ops5_contradict_triage": {
+      "pass": true,
+      "detail": "choice=changes conf=0.975"
+    }
+  },
+  "filler_noul": {
+    "voila": 0.006121,
+    "Please continue": 0.008577,
+    "Thanks!": 0.00524,
+    "Sounds good, let me know.": 0.002823
+  },
+  "longmemeval_pointwise_r1": 75.0,
+  "longmemeval_pointwise_r5": 92.5,
+  "longmemeval_pointwise_r10": 97.5,
+  "pos_noul_median": 0.0226,
+  "pos_noul_mean": 0.2116,
+  "neg_noul_median": 0.002141,
+  "neg_noul_mean": 0.004342,
+  "neg_noul_min": 0.001116
+}

@@ -1,0 +1,216 @@
+{
+  "model": "/home/ubuntu/models/harrier_v2d_sweep/v2d_ep1_a0_5",
+  "backend": "st",
+  "tei_url": null,
+  "mode": "unprefixed",
+  "query_prompt_default": "",
+  "max_seq_length": 8192,
+  "english_only": false,
+  "nanobeir": 65.3,
+  "nanobeir_detail": {
+    "NanoArguAnaRetrieval": 64.33,
+    "NanoClimateFeverRetrieval": 32.63,
+    "NanoDBPediaRetrieval": 62.24,
+    "NanoFEVERRetrieval": 89.24,
+    "NanoFiQA2018Retrieval": 61.48,
+    "NanoHotpotQARetrieval": 85.92,
+    "NanoMSMARCORetrieval": 67.72,
+    "NanoNFCorpusRetrieval": 35.47,
+    "NanoNQRetrieval": 72.12,
+    "NanoQuoraRetrieval": 95.01,
+    "NanoSCIDOCSRetrieval": 49.72,
+    "NanoSciFactRetrieval": 80.76,
+    "NanoTouche2020Retrieval": 52.06
+  },
+  "scidocs_diag": {
+    "n_queries": 1000,
+    "n_corpus": 25657,
+    "n_empty_abstract_docs": 344,
+    "corpus_empty_abstract_pct": 1.34,
+    "ndcg_at_10": 24.89,
+    "ndcg_at_10_no_empty_abstracts": 25.41,
+    "unique_docs_in_top10": 6774,
+    "unique_docs_in_top1": 910,
+    "top10_slots_empty_abstract_pct": 14.43,
+    "top5_hubs_share_of_top10_slots_pct": 1.22,
+    "top_hubs": [
+      {
+        "doc_id": "3621bc359003e36707733650cccadf4333683293",
+        "top10_hits": 27,
+        "pct_of_queries": 2.7,
+        "top1_hits": 3,
+        "char_len": 36,
+        "empty_abstract": true,
+        "preview": "Neural Probabilistic Language Models"
+      },
+      {
+        "doc_id": "3bc9f8eb5ba303816fd5f642f2e7408f0752d3c4",
+        "top10_hits": 26,
+        "pct_of_queries": 2.6,
+        "top1_hits": 3,
+        "char_len": 39,
+        "empty_abstract": true,
+        "preview": "WORDNET: A Lexical Database For English"
+      },
+      {
+        "doc_id": "9b9bac085208271dfd33fd333dcb76dcde8332b8",
+        "top10_hits": 26,
+        "pct_of_queries": 2.6,
+        "top1_hits": 5,
+        "char_len": 37,
+        "empty_abstract": true,
+        "preview": "On the Convergence of Adam and Beyond"
+      },
+      {
+        "doc_id": "563e821bb5ea825efb56b77484f5287f08cf3753",
+        "top10_hits": 23,
+        "pct_of_queries": 2.3,
+        "top1_hits": 2,
+        "char_len": 58,
+        "empty_abstract": true,
+        "preview": "Convolutional networks for images, speech, and time series"
+      },
+      {
+        "doc_id": "9201bf6f8222c2335913002e13fbac640fc0f4ec",
+        "top10_hits": 20,
+        "pct_of_queries": 2.0,
+        "top1_hits": 4,
+        "char_len": 54,
+        "empty_abstract": true,
+        "preview": "Fully convolutional networks for semantic segmentation"
+      },
+      {
+        "doc_id": "2e5f2b57f4c476dd69dc22ccdf547e48f40a994c",
+        "top10_hits": 18,
+        "pct_of_queries": 1.8,
+        "top1_hits": 1,
+        "char_len": 83,
+        "empty_abstract": true,
+        "preview": "Gradient Flow in Recurrent Nets : the Difficulty of Learning Long-Term Dependencies"
+      },
+      {
+        "doc_id": "1a090df137014acab572aa5dc23449b270db64b4",
+        "top10_hits": 18,
+        "pct_of_queries": 1.8,
+        "top1_hits": 1,
+        "char_len": 45,
+        "empty_abstract": true,
+        "preview": "LIBSVM: a library for support vector machines"
+      },
+      {
+        "doc_id": "54dd77bd7b904a6a69609c9f3af11b42f654ab5d",
+        "top10_hits": 18,
+        "pct_of_queries": 1.8,
+        "top1_hits": 0,
+        "char_len": 51,
+        "empty_abstract": true,
+        "preview": "ImageNet: A large-scale hierarchical image database"
+      },
+      {
+        "doc_id": "807c1f19047f96083e13614f7ce20f2ac98c239a",
+        "top10_hits": 16,
+        "pct_of_queries": 1.6,
+        "top1_hits": 0,
+        "char_len": 35,
+        "empty_abstract": true,
+        "preview": "C4.5: Programs for Machine Learning"
+      },
+      {
+        "doc_id": "f87b713182d39297e930c41e23ff26394cbdcade",
+        "top10_hits": 14,
+        "pct_of_queries": 1.4,
+        "top1_hits": 1,
+        "char_len": 31,
+        "empty_abstract": true,
+        "preview": "Face recognition using HOG-EBGM"
+      },
+      {
+        "doc_id": "fd7725988e6b6a44d14e41c36d718bf0033f5b3c",
+        "top10_hits": 14,
+        "pct_of_queries": 1.4,
+        "top1_hits": 0,
+        "char_len": 34,
+        "empty_abstract": true,
+        "preview": "Recurrent Nets that Time and Count"
+      },
+      {
+        "doc_id": "a2c2999b134ba376c5ba3b610900a8d07722ccb3",
+        "top10_hits": 14,
+        "pct_of_queries": 1.4,
+        "top1_hits": 0,
+        "char_len": 62,
+        "empty_abstract": true,
+        "preview": "Bleu: a Method for Automatic Evaluation of Machine Translation"
+      },
+      {
+        "doc_id": "ee742cdcec6fb80fda256c7202ffc3e7e2b34f4f",
+        "top10_hits": 13,
+        "pct_of_queries": 1.3,
+        "top1_hits": 2,
+        "char_len": 47,
+        "empty_abstract": true,
+        "preview": "The link-prediction problem for social networks"
+      },
+      {
+        "doc_id": "10dae7fca6b65b61d155a622f0c6ca2bc3922251",
+        "top10_hits": 13,
+        "pct_of_queries": 1.3,
+        "top1_hits": 1,
+        "char_len": 92,
+        "empty_abstract": true,
+        "preview": "Gradient-based learning algorithms for recurrent networks and their computational complexity"
+      },
+      {
+        "doc_id": "9406ee01e3fda0932168f31cd3835a7d7a943fc6",
+        "top10_hits": 13,
+        "pct_of_queries": 1.3,
+        "top1_hits": 2,
+        "char_len": 41,
+        "empty_abstract": true,
+        "preview": "Multiple View Geometry in Computer Vision"
+      }
+    ],
+    "cosine_calibration": {
+      "positive_max": {
+        "n": 1000,
+        "mean": 0.6426,
+        "std": 0.0693,
+        "p10": 0.5597,
+        "p50": 0.645,
+        "p90": 0.7282,
+        "p95": 0.7478,
+        "p99": 0.7956,
+        "frac_lt_030": 0.0,
+        "frac_ge_030": 1.0,
+        "frac_ge_070": 0.206
+      },
+      "top1_retrieved": {
+        "n": 1000,
+        "mean": 0.6899,
+        "std": 0.0459,
+        "p10": 0.6323,
+        "p50": 0.689,
+        "p90": 0.7453,
+        "p95": 0.7632,
+        "p99": 0.8057,
+        "frac_lt_030": 0.0,
+        "frac_ge_030": 1.0,
+        "frac_ge_070": 0.396
+      },
+      "random_corpus": {
+        "n": 10000,
+        "mean": 0.3159,
+        "std": 0.0756,
+        "p10": 0.224,
+        "p50": 0.3106,
+        "p90": 0.4152,
+        "p95": 0.4482,
+        "p99": 0.5167,
+        "frac_lt_030": 0.4412,
+        "frac_ge_030": 0.5588,
+        "frac_ge_070": 0.0
+      }
+    },
+    "elapsed_s": 219.6
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "backend": "cohere_http",
+  "backend_name": "http:jinaai/jina-reranker-v3.5",
+  "model": "jinaai/jina-reranker-v3.5",
+  "adapter_dir": null,
+  "wise_alpha": null,
+  "platt_mean": null,
+  "platt_sigma": null,
+  "unshaped": {},
+  "shaped": {
+    "longmemeval": {
+      "suite": "longmemeval",
+      "task": "lmeb_longmemeval_harrier_v1_dense_top50",
+      "classification": "shaped",
+      "queries": 500,
+      "pool_recall_ceiling": 97.47,
+      "rerankable_headroom_r10": 6.22,
+      "ndcg_at_10": 85.65,
+      "mrr_at_10": 88.2,
+      "recall_at_1": 53.67,
+      "recall_at_5": 86.66,
+      "recall_at_10": 91.25,
+      "recall_at_10_any": 96.2,
+      "short_doc_ndcg10": 86.49,
+      "long_doc_ndcg10": 81.77,
+      "score_distribution": {
+        "positives": {
+          "n": 922,
+          "mean": 0.1936,
+          "p10": 0.0,
+          "p50": 0.148,
+          "p90": 0.484
+        },
+        "negatives": {
+          "n": 24078,
+          "mean": 0.0013,
+          "p10": 0.0,
+          "p50": 0.0,
+          "p90": 0.0
+        }
+      },
+      "latency_ms": {
+        "p50": 797.5,
+        "p95": 1312.8
+      },
+      "elapsed_s": 422.7,
+      "by_category": {
+        "knowledge_update": {
+          "queries": 78,
+          "pool_recall_ceiling": 99.36,
+          "ndcg_at_10": 95.85,
+          "recall_at_10": 98.08
+        },
+        "multi_session": {
+          "queries": 133,
+          "pool_recall_ceiling": 96.99,
+          "ndcg_at_10": 80.14,
+          "recall_at_10": 86.47
+        },
+        "single_session_assistant": {
+          "queries": 56,
+          "pool_recall_ceiling": 98.21,
+          "ndcg_at_10": 94.75,
+          "recall_at_10": 96.43
+        },
+        "single_session_preference": {
+          "queries": 30,
+          "pool_recall_ceiling": 96.67,
+          "ndcg_at_10": 68.15,
+          "recall_at_10": 83.33
+        },
+        "single_session_user": {
+          "queries": 70,
+          "pool_recall_ceiling": 98.57,
+          "ndcg_at_10": 90.29,
+          "recall_at_10": 98.57
+        },
+        "temporal_reasoning": {
+          "queries": 133,
+          "pool_recall_ceiling": 96.12,
+          "ndcg_at_10": 82.85,
+          "recall_at_10": 87.77
+        }
+      }
+    }
+  },
+  "hs_rerank_1_card_check": {},
+  "per_query_file": "/workspace/results/final_quarantine_jina_v35_longmemeval_per_query.jsonl"
+}

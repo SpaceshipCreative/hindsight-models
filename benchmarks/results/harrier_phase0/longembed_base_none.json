@@ -1,0 +1,19 @@
+{
+  "model": "/home/ubuntu/models/microsoft/harrier-oss-v1-0.6b",
+  "mode": "unprefixed",
+  "query_prompt": "",
+  "max_seq_length": 32768,
+  "tei_url": null,
+  "longembed_long_docs_detail": {
+    "LEMBNarrativeQARetrieval": 45.8,
+    "LEMBQMSumRetrieval": 44.05,
+    "LEMBSummScreenFDRetrieval": 96.6,
+    "LEMBWikimQARetrieval": 84.72
+  },
+  "longembed_long_docs": 67.8,
+  "longembed_needle_passkey_detail": {
+    "LEMBNeedleRetrieval": 67.25,
+    "LEMBPasskeyRetrieval": 77.0
+  },
+  "longembed_needle_passkey": 72.1
+}

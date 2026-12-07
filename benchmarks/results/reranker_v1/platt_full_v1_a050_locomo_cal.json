@@ -1,0 +1,32 @@
+{
+  "backend": "hf_mxbai",
+  "model": "/workspace/models/mxbai-rerank-large-v2-hindsight-v1",
+  "adapter_dir": null,
+  "wise_alpha": null,
+  "cal_pool": "/workspace/pools/lmeb_locomo_cal_harrier_v1_dense_dev300_top50.jsonl",
+  "n_queries": 300,
+  "profile_a_generic_honcho": {
+    "logit_mean": 8.4751,
+    "logit_sigma": 1.3531,
+    "nll": 0.19546,
+    "pos_prob_p50": 0.6069,
+    "neg_prob_p50": 0.0114,
+    "pooler_config": {
+      "logit_mean": 8.4751,
+      "logit_sigma": 1.3531
+    }
+  },
+  "profile_b_hindsight_post_boost": {
+    "logit_mean": 5.6521,
+    "logit_sigma": 0.4736,
+    "cal_post_boost_ndcg10": 70.82,
+    "cal_post_boost_r10": 81.84,
+    "cal_unboosted_ndcg10": 70.82,
+    "cal_unboosted_r10": 81.84,
+    "pooler_config": {
+      "logit_mean": 5.6521,
+      "logit_sigma": 0.4736
+    }
+  },
+  "elapsed_s": 71.6
+}

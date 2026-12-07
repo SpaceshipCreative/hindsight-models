@@ -1,0 +1,216 @@
+{
+  "model": "/home/ubuntu/models/harrier_v2bc_sweep/v2c_ep1_a0_75",
+  "backend": "st",
+  "tei_url": null,
+  "mode": "unprefixed",
+  "query_prompt_default": "",
+  "max_seq_length": 8192,
+  "english_only": false,
+  "nanobeir": 66.0,
+  "nanobeir_detail": {
+    "NanoArguAnaRetrieval": 63.69,
+    "NanoClimateFeverRetrieval": 35.32,
+    "NanoDBPediaRetrieval": 63.33,
+    "NanoFEVERRetrieval": 91.09,
+    "NanoFiQA2018Retrieval": 62.75,
+    "NanoHotpotQARetrieval": 86.26,
+    "NanoMSMARCORetrieval": 67.75,
+    "NanoNFCorpusRetrieval": 36.5,
+    "NanoNQRetrieval": 70.41,
+    "NanoQuoraRetrieval": 94.46,
+    "NanoSCIDOCSRetrieval": 50.16,
+    "NanoSciFactRetrieval": 79.97,
+    "NanoTouche2020Retrieval": 56.56
+  },
+  "scidocs_diag": {
+    "n_queries": 1000,
+    "n_corpus": 25657,
+    "n_empty_abstract_docs": 344,
+    "corpus_empty_abstract_pct": 1.34,
+    "ndcg_at_10": 25.84,
+    "ndcg_at_10_no_empty_abstracts": 25.6,
+    "unique_docs_in_top10": 7508,
+    "unique_docs_in_top1": 963,
+    "top10_slots_empty_abstract_pct": 3.46,
+    "top5_hubs_share_of_top10_slots_pct": 0.33,
+    "top_hubs": [
+      {
+        "doc_id": "1967ad3ac8a598adc6929e9e6b9682734f789427",
+        "top10_hits": 7,
+        "pct_of_queries": 0.7,
+        "top1_hits": 1,
+        "char_len": 757,
+        "empty_abstract": false,
+        "preview": "Hierarchical Attention Networks for Document Classification We propose a hierarchical attention network for document cla"
+      },
+      {
+        "doc_id": "ab116cf4e1d5ed947f4d762518738305e3a0ab74",
+        "top10_hits": 7,
+        "pct_of_queries": 0.7,
+        "top1_hits": 0,
+        "char_len": 65,
+        "empty_abstract": true,
+        "preview": "Deep visual-semantic alignments for generating image descriptions"
+      },
+      {
+        "doc_id": "9b9bac085208271dfd33fd333dcb76dcde8332b8",
+        "top10_hits": 7,
+        "pct_of_queries": 0.7,
+        "top1_hits": 1,
+        "char_len": 37,
+        "empty_abstract": true,
+        "preview": "On the Convergence of Adam and Beyond"
+      },
+      {
+        "doc_id": "b73cdb60b2fe9fb317fca4fb9f5e1106e13c2345",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 1,
+        "char_len": 73,
+        "empty_abstract": true,
+        "preview": "Distance Metric Learning for Large Margin Nearest Neighbor Classification"
+      },
+      {
+        "doc_id": "3bc9f8eb5ba303816fd5f642f2e7408f0752d3c4",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 39,
+        "empty_abstract": true,
+        "preview": "WORDNET: A Lexical Database For English"
+      },
+      {
+        "doc_id": "66c54b8ba52a6eae6727354dedaacbab1dd5a8ea",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 1140,
+        "empty_abstract": false,
+        "preview": "Open-Domain Neural Dialogue Systems Until recently, the goal of developing opendomain dialogue systems that not only emu"
+      },
+      {
+        "doc_id": "81d51bf638a6a7c405e1e1d461ae979f83fd929b",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 1,
+        "char_len": 38,
+        "empty_abstract": true,
+        "preview": "Introduction to Evolutionary Computing"
+      },
+      {
+        "doc_id": "807c1f19047f96083e13614f7ce20f2ac98c239a",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 35,
+        "empty_abstract": true,
+        "preview": "C4.5: Programs for Machine Learning"
+      },
+      {
+        "doc_id": "ad5974c04b316f4f379191e4dbea836fd766f47c",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 2,
+        "char_len": 584,
+        "empty_abstract": false,
+        "preview": "Large Language Models in Machine Translation This paper reports on the benefits of largescale statistical language model"
+      },
+      {
+        "doc_id": "2b735a5cd94b0b5868e071255bd187a901cb975a",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 1,
+        "char_len": 45,
+        "empty_abstract": true,
+        "preview": "Optimization, Learning and Natural Algorithms"
+      },
+      {
+        "doc_id": "b0f16acfa4efce9c24100ec330b82fb8a28feeec",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 1352,
+        "empty_abstract": false,
+        "preview": "Reinforcement Learning in Continuous State and Action Spaces Many traditional reinforcement-learning algorithms have bee"
+      },
+      {
+        "doc_id": "a0403302f171cfdc3a89f64d50936f6fcfc1b94f",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 1,
+        "char_len": 866,
+        "empty_abstract": false,
+        "preview": "One Sentence One Model for Neural Machine Translation Neural machine translation (NMT) becomes a new state-ofthe-art and"
+      },
+      {
+        "doc_id": "2b329183e93cb8c1c20c911c765d9a94f34b5ed5",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 0,
+        "char_len": 1010,
+        "empty_abstract": false,
+        "preview": "Generative Adversarial Networks We propose a new framework for estimating generative models via an adversarial process, "
+      },
+      {
+        "doc_id": "533ee188324b833e059cb59b654e6160776d5812",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 0,
+        "char_len": 1082,
+        "empty_abstract": false,
+        "preview": "How to Construct Deep Recurrent Neural Networks In this paper, we explore different ways to extend a recurrent neural ne"
+      },
+      {
+        "doc_id": "6dd3b79f34a8b40320d1d745b9abf2d70e1d4db8",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 0,
+        "char_len": 788,
+        "empty_abstract": false,
+        "preview": "Joint Representation Learning of Text and Knowledge for Knowledge Graph Completion Joint representation learning of text"
+      }
+    ],
+    "cosine_calibration": {
+      "positive_max": {
+        "n": 1000,
+        "mean": 0.6361,
+        "std": 0.083,
+        "p10": 0.5292,
+        "p50": 0.6411,
+        "p90": 0.74,
+        "p95": 0.7577,
+        "p99": 0.8029,
+        "frac_lt_030": 0.0,
+        "frac_ge_030": 1.0,
+        "frac_ge_070": 0.232
+      },
+      "top1_retrieved": {
+        "n": 1000,
+        "mean": 0.6887,
+        "std": 0.0565,
+        "p10": 0.6179,
+        "p50": 0.689,
+        "p90": 0.757,
+        "p95": 0.7767,
+        "p99": 0.8224,
+        "frac_lt_030": 0.0,
+        "frac_ge_030": 1.0,
+        "frac_ge_070": 0.415
+      },
+      "random_corpus": {
+        "n": 10000,
+        "mean": 0.2649,
+        "std": 0.0811,
+        "p10": 0.1686,
+        "p50": 0.2578,
+        "p90": 0.3716,
+        "p95": 0.4092,
+        "p99": 0.4901,
+        "frac_lt_030": 0.7008,
+        "frac_ge_030": 0.2992,
+        "frac_ge_070": 0.0
+      }
+    },
+    "elapsed_s": 219.9
+  }
+}

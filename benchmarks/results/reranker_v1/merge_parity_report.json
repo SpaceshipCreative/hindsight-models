@@ -1,0 +1,17 @@
+{
+  "base_model": "mixedbread-ai/mxbai-rerank-large-v2",
+  "adapter_dir": "/workspace/runs/full_v1/best_adapter",
+  "wise_alpha": 0.5,
+  "out_dir": "/workspace/models/vetti-rerank-1.5b",
+  "lm_head_15_16_diff": 0.0,
+  "fp32_peft_vs_merged_max_abs_diff": 2.9206275939941406e-05,
+  "fp32_parity_pass": true,
+  "vllm_parity": {
+    "url": "http://127.0.0.1:8013/v1/rerank",
+    "prob_max_abs_diff": 0.02092,
+    "kendall_tau": 0.98561,
+    "pass": false
+  },
+  "model_name": "Vetti Rerank 1.5B",
+  "model_slug": "vetti-rerank-1.5b"
+}

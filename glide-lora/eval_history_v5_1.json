@@ -1,0 +1,1694 @@
+[
+  {
+    "step": 0,
+    "epoch": 0.0,
+    "metrics": {
+      "overall_acc": 85.6,
+      "macro_acc": 85.96,
+      "anchor_kl": null,
+      "ece": 2.18,
+      "brier": 0.2463,
+      "impact_catch_recall": 98.19,
+      "impact_skip_specificity": 95.71,
+      "impact_counts": {
+        "tp": 652,
+        "fn": 12,
+        "tn": 446,
+        "fp": 20
+      },
+      "tasks": {
+        "anli_direct_nli": {
+          "acc": 94.66,
+          "n": 262,
+          "loss": 0.1817,
+          "kl": 0.1298
+        },
+        "compare_noul": {
+          "acc": 81.98,
+          "n": 111,
+          "loss": 0.5229
+        },
+        "consolidation_nli": {
+          "acc": 88.02,
+          "n": 242,
+          "loss": 0.3582
+        },
+        "consolidation_triage": {
+          "acc": 79.02,
+          "n": 491,
+          "loss": 0.5852
+        },
+        "depth": {
+          "acc": 60.0,
+          "n": 65,
+          "loss": 1.8463
+        },
+        "di_arts_taste": {
+          "acc": 85.71,
+          "n": 56,
+          "loss": 0.4033,
+          "kl": 0.3311
+        },
+        "di_coref_pragmatics": {
+          "acc": 89.66,
+          "n": 58,
+          "loss": 0.4022,
+          "kl": 0.327
+        },
+        "di_nli_faithfulness_sarcasm": {
+          "acc": 88.41,
+          "n": 69,
+          "loss": 0.3358,
+          "kl": 0.2626
+        },
+        "di_reasoning_retrieval": {
+          "acc": 97.56,
+          "n": 41,
+          "loss": 0.4119,
+          "kl": 0.4075
+        },
+        "di_stem_logic": {
+          "acc": 71.43,
+          "n": 49,
+          "loss": 0.8805,
+          "kl": 0.7318
+        },
+        "honcho_dialectic_rank": {
+          "acc": 100.0,
+          "n": 69,
+          "loss": 0.0849,
+          "kl": 0.055
+        },
+        "honcho_dialectic_sufficiency": {
+          "acc": 80.36,
+          "n": 112,
+          "loss": 0.3781,
+          "kl": 0.2791
+        },
+        "honcho_dream_verify": {
+          "acc": 95.33,
+          "n": 150,
+          "loss": 0.2208,
+          "kl": 0.1427
+        },
+        "honcho_peer_attribution": {
+          "acc": 97.86,
+          "n": 187,
+          "loss": 0.1486,
+          "kl": 0.1073
+        },
+        "impact_depends": {
+          "acc": 91.3,
+          "n": 69,
+          "loss": 0.5553
+        },
+        "impact_direct": {
+          "acc": 100.0,
+          "n": 45,
+          "loss": 0.2731
+        },
+        "impact_hard_skip": {
+          "acc": 92.96,
+          "n": 71,
+          "loss": 0.3189,
+          "kl": 0.1612
+        },
+        "impact_living_add": {
+          "acc": 87.5,
+          "n": 48,
+          "loss": 0.8614
+        },
+        "impact_living_skip": {
+          "acc": 87.5,
+          "n": 48,
+          "loss": 0.7443
+        },
+        "impact_maybe": {
+          "acc": 44.93,
+          "n": 69,
+          "loss": 1.1232
+        },
+        "impact_ood_pos": {
+          "acc": 98.72,
+          "n": 156,
+          "loss": 0.1778,
+          "kl": 0.1152
+        },
+        "impact_peer_card": {
+          "acc": 97.33,
+          "n": 150,
+          "loss": 0.2352,
+          "kl": 0.1533
+        },
+        "impact_rename": {
+          "acc": 92.11,
+          "n": 114,
+          "loss": 0.6796
+        },
+        "impact_skip": {
+          "acc": 95.56,
+          "n": 90,
+          "loss": 0.4142
+        },
+        "impact_wiki_add": {
+          "acc": 92.86,
+          "n": 70,
+          "loss": 0.7369
+        },
+        "impact_wiki_skip": {
+          "acc": 96.0,
+          "n": 50,
+          "loss": 0.278
+        },
+        "keep_noul": {
+          "acc": 82.77,
+          "n": 238,
+          "loss": 0.53
+        },
+        "keep_noul_dialogue": {
+          "acc": 95.0,
+          "n": 120,
+          "loss": 0.2317
+        },
+        "rank": {
+          "acc": 91.15,
+          "n": 113,
+          "loss": 1.6506
+        },
+        "rank_long": {
+          "acc": 93.67,
+          "n": 79,
+          "loss": 1.7432
+        },
+        "reasoning_code_trace": {
+          "acc": 57.66,
+          "n": 137,
+          "loss": 1.3731
+        },
+        "reasoning_quant": {
+          "acc": 61.48,
+          "n": 122,
+          "loss": 1.2314
+        },
+        "replay_general": {
+          "acc": 91.44,
+          "n": 374,
+          "loss": 0.1117,
+          "kl": 0.0001
+        },
+        "sufficient_clean": {
+          "acc": 81.42,
+          "n": 253,
+          "loss": 0.4304,
+          "kl": 0.2302
+        },
+        "sufficient_hotpot": {
+          "acc": 71.74,
+          "n": 92,
+          "loss": 0.503,
+          "kl": 0.2671
+        },
+        "sufficient_squad2": {
+          "acc": 82.95,
+          "n": 129,
+          "loss": 0.3724,
+          "kl": 0.1994
+        },
+        "sufficient_synth": {
+          "acc": 95.24,
+          "n": 42,
+          "loss": 0.0996,
+          "kl": 0.0374
+        },
+        "v4_coref_minimal_pair": {
+          "acc": 95.83,
+          "n": 24,
+          "loss": 0.1583,
+          "kl": 0.1368
+        },
+        "v51_impact_ood_hard_skip": {
+          "acc": 98.67,
+          "n": 150,
+          "loss": 0.1719,
+          "kl": 0.0868
+        },
+        "v51_keep_noul_dialogue_pos": {
+          "acc": 100.0,
+          "n": 47,
+          "loss": 0.0362,
+          "kl": 0.0189
+        },
+        "v51_rank_dialogue_long": {
+          "acc": 77.06,
+          "n": 109,
+          "loss": 1.1994
+        },
+        "v51_rank_long_40_80": {
+          "acc": 80.16,
+          "n": 126,
+          "loss": 1.6505
+        },
+        "v51_suf_partly": {
+          "acc": 35.8,
+          "n": 81,
+          "loss": 0.9695,
+          "kl": 0.4194
+        },
+        "v5_adversarial_sarcasm_nli": {
+          "acc": 89.29,
+          "n": 56,
+          "loss": 0.2001,
+          "kl": 0.161
+        },
+        "v5_epistemic_abstain": {
+          "acc": 100.0,
+          "n": 40,
+          "loss": 0.0918,
+          "kl": 0.0461
+        },
+        "v5_quant_gsm8k_train": {
+          "acc": 77.24,
+          "n": 123,
+          "loss": 0.563,
+          "kl": 0.4949
+        },
+        "v5_tool_routing": {
+          "acc": 94.67,
+          "n": 75,
+          "loss": 0.1058,
+          "kl": 0.0442
+        }
+      }
+    }
+  },
+  {
+    "step": 200,
+    "epoch": 0.554,
+    "metrics": {
+      "overall_acc": 94.52,
+      "macro_acc": 95.03,
+      "anchor_kl": null,
+      "ece": 4.01,
+      "brier": 0.1118,
+      "impact_catch_recall": 98.49,
+      "impact_skip_specificity": 99.36,
+      "impact_counts": {
+        "tp": 654,
+        "fn": 10,
+        "tn": 463,
+        "fp": 3
+      },
+      "tasks": {
+        "anli_direct_nli": {
+          "acc": 93.51,
+          "n": 262,
+          "loss": 0.1633,
+          "kl": 0.1152
+        },
+        "compare_noul": {
+          "acc": 96.4,
+          "n": 111,
+          "loss": 0.164
+        },
+        "consolidation_nli": {
+          "acc": 93.8,
+          "n": 242,
+          "loss": 0.2484
+        },
+        "consolidation_triage": {
+          "acc": 92.06,
+          "n": 491,
+          "loss": 0.3036
+        },
+        "depth": {
+          "acc": 92.31,
+          "n": 65,
+          "loss": 0.4088
+        },
+        "di_arts_taste": {
+          "acc": 87.5,
+          "n": 56,
+          "loss": 0.2269,
+          "kl": 0.1366
+        },
+        "di_coref_pragmatics": {
+          "acc": 89.66,
+          "n": 58,
+          "loss": 0.2786,
+          "kl": 0.1978
+        },
+        "di_nli_faithfulness_sarcasm": {
+          "acc": 88.41,
+          "n": 69,
+          "loss": 0.3419,
+          "kl": 0.2662
+        },
+        "di_reasoning_retrieval": {
+          "acc": 97.56,
+          "n": 41,
+          "loss": 0.2123,
+          "kl": 0.1567
+        },
+        "di_stem_logic": {
+          "acc": 71.43,
+          "n": 49,
+          "loss": 0.7644,
+          "kl": 0.6092
+        },
+        "honcho_dialectic_rank": {
+          "acc": 100.0,
+          "n": 69,
+          "loss": 0.0624,
+          "kl": 0.0342
+        },
+        "honcho_dialectic_sufficiency": {
+          "acc": 99.11,
+          "n": 112,
+          "loss": 0.0678,
+          "kl": 0.0385
+        },
+        "honcho_dream_verify": {
+          "acc": 99.33,
+          "n": 150,
+          "loss": 0.1034,
+          "kl": 0.0577
+        },
+        "honcho_peer_attribution": {
+          "acc": 99.47,
+          "n": 187,
+          "loss": 0.0858,
+          "kl": 0.0544
+        },
+        "impact_depends": {
+          "acc": 98.55,
+          "n": 69,
+          "loss": 0.208
+        },
+        "impact_direct": {
+          "acc": 100.0,
+          "n": 45,
+          "loss": 0.1284
+        },
+        "impact_hard_skip": {
+          "acc": 100.0,
+          "n": 71,
+          "loss": 0.1061,
+          "kl": 0.0624
+        },
+        "impact_living_add": {
+          "acc": 100.0,
+          "n": 48,
+          "loss": 0.1922
+        },
+        "impact_living_skip": {
+          "acc": 100.0,
+          "n": 48,
+          "loss": 0.1365
+        },
+        "impact_maybe": {
+          "acc": 100.0,
+          "n": 69,
+          "loss": 0.1128
+        },
+        "impact_ood_pos": {
+          "acc": 98.08,
+          "n": 156,
+          "loss": 0.1193,
+          "kl": 0.0607
+        },
+        "impact_peer_card": {
+          "acc": 100.0,
+          "n": 150,
+          "loss": 0.1085,
+          "kl": 0.0553
+        },
+        "impact_rename": {
+          "acc": 99.12,
+          "n": 114,
+          "loss": 0.2538
+        },
+        "impact_skip": {
+          "acc": 98.89,
+          "n": 90,
+          "loss": 0.1744
+        },
+        "impact_wiki_add": {
+          "acc": 91.43,
+          "n": 70,
+          "loss": 0.4713
+        },
+        "impact_wiki_skip": {
+          "acc": 96.0,
+          "n": 50,
+          "loss": 0.364
+        },
+        "keep_noul": {
+          "acc": 89.92,
+          "n": 238,
+          "loss": 0.3357
+        },
+        "keep_noul_dialogue": {
+          "acc": 100.0,
+          "n": 120,
+          "loss": 0.0809
+        },
+        "rank": {
+          "acc": 98.23,
+          "n": 113,
+          "loss": 1.0512
+        },
+        "rank_long": {
+          "acc": 98.73,
+          "n": 79,
+          "loss": 1.179
+        },
+        "reasoning_code_trace": {
+          "acc": 94.89,
+          "n": 137,
+          "loss": 0.2409
+        },
+        "reasoning_quant": {
+          "acc": 95.08,
+          "n": 122,
+          "loss": 0.2296
+        },
+        "replay_general": {
+          "acc": 91.71,
+          "n": 374,
+          "loss": 0.1634,
+          "kl": 0.0228
+        },
+        "sufficient_clean": {
+          "acc": 92.49,
+          "n": 253,
+          "loss": 0.2133,
+          "kl": 0.0961
+        },
+        "sufficient_hotpot": {
+          "acc": 91.3,
+          "n": 92,
+          "loss": 0.3007,
+          "kl": 0.1586
+        },
+        "sufficient_squad2": {
+          "acc": 93.02,
+          "n": 129,
+          "loss": 0.1775,
+          "kl": 0.082
+        },
+        "sufficient_synth": {
+          "acc": 97.62,
+          "n": 42,
+          "loss": 0.0784,
+          "kl": 0.0291
+        },
+        "v4_coref_minimal_pair": {
+          "acc": 95.83,
+          "n": 24,
+          "loss": 0.1186,
+          "kl": 0.0891
+        },
+        "v51_impact_ood_hard_skip": {
+          "acc": 100.0,
+          "n": 150,
+          "loss": 0.0956,
+          "kl": 0.0574
+        },
+        "v51_keep_noul_dialogue_pos": {
+          "acc": 100.0,
+          "n": 47,
+          "loss": 0.0411,
+          "kl": 0.0256
+        },
+        "v51_rank_dialogue_long": {
+          "acc": 88.07,
+          "n": 109,
+          "loss": 0.6536
+        },
+        "v51_rank_long_40_80": {
+          "acc": 95.24,
+          "n": 126,
+          "loss": 0.8908
+        },
+        "v51_suf_partly": {
+          "acc": 85.19,
+          "n": 81,
+          "loss": 0.316,
+          "kl": 0.1299
+        },
+        "v5_adversarial_sarcasm_nli": {
+          "acc": 100.0,
+          "n": 56,
+          "loss": 0.0439,
+          "kl": 0.0192
+        },
+        "v5_epistemic_abstain": {
+          "acc": 100.0,
+          "n": 40,
+          "loss": 0.058,
+          "kl": 0.0226
+        },
+        "v5_quant_gsm8k_train": {
+          "acc": 80.49,
+          "n": 123,
+          "loss": 0.5132,
+          "kl": 0.4568
+        },
+        "v5_tool_routing": {
+          "acc": 96.0,
+          "n": 75,
+          "loss": 0.0728,
+          "kl": 0.0214
+        }
+      }
+    }
+  },
+  {
+    "step": 361,
+    "epoch": 1.0,
+    "metrics": {
+      "overall_acc": 94.9,
+      "macro_acc": 95.35,
+      "anchor_kl": null,
+      "ece": 4.12,
+      "brier": 0.1029,
+      "impact_catch_recall": 98.34,
+      "impact_skip_specificity": 99.36,
+      "impact_counts": {
+        "tp": 653,
+        "fn": 11,
+        "tn": 463,
+        "fp": 3
+      },
+      "tasks": {
+        "anli_direct_nli": {
+          "acc": 94.66,
+          "n": 262,
+          "loss": 0.1488,
+          "kl": 0.1029
+        },
+        "compare_noul": {
+          "acc": 96.4,
+          "n": 111,
+          "loss": 0.1511
+        },
+        "consolidation_nli": {
+          "acc": 94.63,
+          "n": 242,
+          "loss": 0.2237
+        },
+        "consolidation_triage": {
+          "acc": 92.87,
+          "n": 491,
+          "loss": 0.2748
+        },
+        "depth": {
+          "acc": 93.85,
+          "n": 65,
+          "loss": 0.3679
+        },
+        "di_arts_taste": {
+          "acc": 89.29,
+          "n": 56,
+          "loss": 0.2221,
+          "kl": 0.1232
+        },
+        "di_coref_pragmatics": {
+          "acc": 91.38,
+          "n": 58,
+          "loss": 0.2543,
+          "kl": 0.1773
+        },
+        "di_nli_faithfulness_sarcasm": {
+          "acc": 88.41,
+          "n": 69,
+          "loss": 0.2873,
+          "kl": 0.2179
+        },
+        "di_reasoning_retrieval": {
+          "acc": 97.56,
+          "n": 41,
+          "loss": 0.2005,
+          "kl": 0.1414
+        },
+        "di_stem_logic": {
+          "acc": 71.43,
+          "n": 49,
+          "loss": 0.6982,
+          "kl": 0.5474
+        },
+        "honcho_dialectic_rank": {
+          "acc": 100.0,
+          "n": 69,
+          "loss": 0.0629,
+          "kl": 0.0367
+        },
+        "honcho_dialectic_sufficiency": {
+          "acc": 99.11,
+          "n": 112,
+          "loss": 0.0782,
+          "kl": 0.0374
+        },
+        "honcho_dream_verify": {
+          "acc": 97.33,
+          "n": 150,
+          "loss": 0.1048,
+          "kl": 0.0539
+        },
+        "honcho_peer_attribution": {
+          "acc": 98.4,
+          "n": 187,
+          "loss": 0.0854,
+          "kl": 0.0527
+        },
+        "impact_depends": {
+          "acc": 98.55,
+          "n": 69,
+          "loss": 0.1617
+        },
+        "impact_direct": {
+          "acc": 100.0,
+          "n": 45,
+          "loss": 0.1293
+        },
+        "impact_hard_skip": {
+          "acc": 100.0,
+          "n": 71,
+          "loss": 0.1016,
+          "kl": 0.0642
+        },
+        "impact_living_add": {
+          "acc": 100.0,
+          "n": 48,
+          "loss": 0.1653
+        },
+        "impact_living_skip": {
+          "acc": 100.0,
+          "n": 48,
+          "loss": 0.1361
+        },
+        "impact_maybe": {
+          "acc": 100.0,
+          "n": 69,
+          "loss": 0.1096
+        },
+        "impact_ood_pos": {
+          "acc": 98.08,
+          "n": 156,
+          "loss": 0.1237,
+          "kl": 0.0632
+        },
+        "impact_peer_card": {
+          "acc": 99.33,
+          "n": 150,
+          "loss": 0.0985,
+          "kl": 0.0377
+        },
+        "impact_rename": {
+          "acc": 99.12,
+          "n": 114,
+          "loss": 0.2582
+        },
+        "impact_skip": {
+          "acc": 98.89,
+          "n": 90,
+          "loss": 0.1624
+        },
+        "impact_wiki_add": {
+          "acc": 90.0,
+          "n": 70,
+          "loss": 0.5156
+        },
+        "impact_wiki_skip": {
+          "acc": 96.0,
+          "n": 50,
+          "loss": 0.3786
+        },
+        "keep_noul": {
+          "acc": 90.34,
+          "n": 238,
+          "loss": 0.3025
+        },
+        "keep_noul_dialogue": {
+          "acc": 100.0,
+          "n": 120,
+          "loss": 0.0925
+        },
+        "rank": {
+          "acc": 98.23,
+          "n": 113,
+          "loss": 1.0054
+        },
+        "rank_long": {
+          "acc": 97.47,
+          "n": 79,
+          "loss": 1.141
+        },
+        "reasoning_code_trace": {
+          "acc": 95.62,
+          "n": 137,
+          "loss": 0.2264
+        },
+        "reasoning_quant": {
+          "acc": 95.9,
+          "n": 122,
+          "loss": 0.202
+        },
+        "replay_general": {
+          "acc": 90.91,
+          "n": 374,
+          "loss": 0.1492,
+          "kl": 0.0196
+        },
+        "sufficient_clean": {
+          "acc": 93.68,
+          "n": 253,
+          "loss": 0.2095,
+          "kl": 0.0968
+        },
+        "sufficient_hotpot": {
+          "acc": 89.13,
+          "n": 92,
+          "loss": 0.3027,
+          "kl": 0.1593
+        },
+        "sufficient_squad2": {
+          "acc": 91.47,
+          "n": 129,
+          "loss": 0.186,
+          "kl": 0.0876
+        },
+        "sufficient_synth": {
+          "acc": 97.62,
+          "n": 42,
+          "loss": 0.0765,
+          "kl": 0.0289
+        },
+        "v4_coref_minimal_pair": {
+          "acc": 91.67,
+          "n": 24,
+          "loss": 0.1412,
+          "kl": 0.1081
+        },
+        "v51_impact_ood_hard_skip": {
+          "acc": 100.0,
+          "n": 150,
+          "loss": 0.0942,
+          "kl": 0.0556
+        },
+        "v51_keep_noul_dialogue_pos": {
+          "acc": 100.0,
+          "n": 47,
+          "loss": 0.0384,
+          "kl": 0.0188
+        },
+        "v51_rank_dialogue_long": {
+          "acc": 96.33,
+          "n": 109,
+          "loss": 0.4231
+        },
+        "v51_rank_long_40_80": {
+          "acc": 96.03,
+          "n": 126,
+          "loss": 0.8326
+        },
+        "v51_suf_partly": {
+          "acc": 91.36,
+          "n": 81,
+          "loss": 0.2993,
+          "kl": 0.1168
+        },
+        "v5_adversarial_sarcasm_nli": {
+          "acc": 100.0,
+          "n": 56,
+          "loss": 0.0399,
+          "kl": 0.0154
+        },
+        "v5_epistemic_abstain": {
+          "acc": 100.0,
+          "n": 40,
+          "loss": 0.0509,
+          "kl": 0.0185
+        },
+        "v5_quant_gsm8k_train": {
+          "acc": 82.93,
+          "n": 123,
+          "loss": 0.4329,
+          "kl": 0.3787
+        },
+        "v5_tool_routing": {
+          "acc": 97.33,
+          "n": 75,
+          "loss": 0.0691,
+          "kl": 0.0205
+        }
+      }
+    }
+  },
+  {
+    "step": 400,
+    "epoch": 1.108,
+    "metrics": {
+      "overall_acc": 95.29,
+      "macro_acc": 95.7,
+      "anchor_kl": null,
+      "ece": 4.02,
+      "brier": 0.1012,
+      "impact_catch_recall": 99.1,
+      "impact_skip_specificity": 99.14,
+      "impact_counts": {
+        "tp": 658,
+        "fn": 6,
+        "tn": 462,
+        "fp": 4
+      },
+      "tasks": {
+        "anli_direct_nli": {
+          "acc": 95.04,
+          "n": 262,
+          "loss": 0.1504,
+          "kl": 0.1052
+        },
+        "compare_noul": {
+          "acc": 97.3,
+          "n": 111,
+          "loss": 0.1627
+        },
+        "consolidation_nli": {
+          "acc": 94.21,
+          "n": 242,
+          "loss": 0.2418
+        },
+        "consolidation_triage": {
+          "acc": 92.87,
+          "n": 491,
+          "loss": 0.2865
+        },
+        "depth": {
+          "acc": 95.38,
+          "n": 65,
+          "loss": 0.3766
+        },
+        "di_arts_taste": {
+          "acc": 89.29,
+          "n": 56,
+          "loss": 0.2083,
+          "kl": 0.1105
+        },
+        "di_coref_pragmatics": {
+          "acc": 91.38,
+          "n": 58,
+          "loss": 0.2381,
+          "kl": 0.1602
+        },
+        "di_nli_faithfulness_sarcasm": {
+          "acc": 88.41,
+          "n": 69,
+          "loss": 0.2975,
+          "kl": 0.227
+        },
+        "di_reasoning_retrieval": {
+          "acc": 97.56,
+          "n": 41,
+          "loss": 0.1996,
+          "kl": 0.138
+        },
+        "di_stem_logic": {
+          "acc": 71.43,
+          "n": 49,
+          "loss": 0.6898,
+          "kl": 0.5361
+        },
+        "honcho_dialectic_rank": {
+          "acc": 100.0,
+          "n": 69,
+          "loss": 0.0622,
+          "kl": 0.0367
+        },
+        "honcho_dialectic_sufficiency": {
+          "acc": 98.21,
+          "n": 112,
+          "loss": 0.0786,
+          "kl": 0.0449
+        },
+        "honcho_dream_verify": {
+          "acc": 99.33,
+          "n": 150,
+          "loss": 0.0945,
+          "kl": 0.0461
+        },
+        "honcho_peer_attribution": {
+          "acc": 97.86,
+          "n": 187,
+          "loss": 0.0875,
+          "kl": 0.0505
+        },
+        "impact_depends": {
+          "acc": 98.55,
+          "n": 69,
+          "loss": 0.1867
+        },
+        "impact_direct": {
+          "acc": 100.0,
+          "n": 45,
+          "loss": 0.1271
+        },
+        "impact_hard_skip": {
+          "acc": 98.59,
+          "n": 71,
+          "loss": 0.11,
+          "kl": 0.0501
+        },
+        "impact_living_add": {
+          "acc": 100.0,
+          "n": 48,
+          "loss": 0.1562
+        },
+        "impact_living_skip": {
+          "acc": 100.0,
+          "n": 48,
+          "loss": 0.1401
+        },
+        "impact_maybe": {
+          "acc": 100.0,
+          "n": 69,
+          "loss": 0.1081
+        },
+        "impact_ood_pos": {
+          "acc": 98.72,
+          "n": 156,
+          "loss": 0.0948,
+          "kl": 0.0435
+        },
+        "impact_peer_card": {
+          "acc": 99.33,
+          "n": 150,
+          "loss": 0.0974,
+          "kl": 0.0257
+        },
+        "impact_rename": {
+          "acc": 99.12,
+          "n": 114,
+          "loss": 0.231
+        },
+        "impact_skip": {
+          "acc": 98.89,
+          "n": 90,
+          "loss": 0.1909
+        },
+        "impact_wiki_add": {
+          "acc": 95.71,
+          "n": 70,
+          "loss": 0.3017
+        },
+        "impact_wiki_skip": {
+          "acc": 96.0,
+          "n": 50,
+          "loss": 0.4349
+        },
+        "keep_noul": {
+          "acc": 91.6,
+          "n": 238,
+          "loss": 0.3037
+        },
+        "keep_noul_dialogue": {
+          "acc": 100.0,
+          "n": 120,
+          "loss": 0.0754
+        },
+        "rank": {
+          "acc": 97.35,
+          "n": 113,
+          "loss": 1.0065
+        },
+        "rank_long": {
+          "acc": 98.73,
+          "n": 79,
+          "loss": 1.135
+        },
+        "reasoning_code_trace": {
+          "acc": 94.89,
+          "n": 137,
+          "loss": 0.2398
+        },
+        "reasoning_quant": {
+          "acc": 96.72,
+          "n": 122,
+          "loss": 0.1968
+        },
+        "replay_general": {
+          "acc": 91.18,
+          "n": 374,
+          "loss": 0.1544,
+          "kl": 0.022
+        },
+        "sufficient_clean": {
+          "acc": 95.26,
+          "n": 253,
+          "loss": 0.1698,
+          "kl": 0.0679
+        },
+        "sufficient_hotpot": {
+          "acc": 86.96,
+          "n": 92,
+          "loss": 0.232,
+          "kl": 0.0978
+        },
+        "sufficient_squad2": {
+          "acc": 94.57,
+          "n": 129,
+          "loss": 0.1805,
+          "kl": 0.0825
+        },
+        "sufficient_synth": {
+          "acc": 97.62,
+          "n": 42,
+          "loss": 0.0783,
+          "kl": 0.0282
+        },
+        "v4_coref_minimal_pair": {
+          "acc": 91.67,
+          "n": 24,
+          "loss": 0.1406,
+          "kl": 0.1073
+        },
+        "v51_impact_ood_hard_skip": {
+          "acc": 100.0,
+          "n": 150,
+          "loss": 0.0894,
+          "kl": 0.0387
+        },
+        "v51_keep_noul_dialogue_pos": {
+          "acc": 100.0,
+          "n": 47,
+          "loss": 0.0391,
+          "kl": 0.024
+        },
+        "v51_rank_dialogue_long": {
+          "acc": 95.41,
+          "n": 109,
+          "loss": 0.4231
+        },
+        "v51_rank_long_40_80": {
+          "acc": 96.03,
+          "n": 126,
+          "loss": 0.8403
+        },
+        "v51_suf_partly": {
+          "acc": 93.83,
+          "n": 81,
+          "loss": 0.2803,
+          "kl": 0.1151
+        },
+        "v5_adversarial_sarcasm_nli": {
+          "acc": 100.0,
+          "n": 56,
+          "loss": 0.0422,
+          "kl": 0.0185
+        },
+        "v5_epistemic_abstain": {
+          "acc": 100.0,
+          "n": 40,
+          "loss": 0.0547,
+          "kl": 0.0236
+        },
+        "v5_quant_gsm8k_train": {
+          "acc": 85.37,
+          "n": 123,
+          "loss": 0.4522,
+          "kl": 0.3993
+        },
+        "v5_tool_routing": {
+          "acc": 97.33,
+          "n": 75,
+          "loss": 0.0682,
+          "kl": 0.021
+        }
+      }
+    }
+  },
+  {
+    "step": 600,
+    "epoch": 1.663,
+    "metrics": {
+      "overall_acc": 95.34,
+      "macro_acc": 95.76,
+      "anchor_kl": null,
+      "ece": 3.57,
+      "brier": 0.0989,
+      "impact_catch_recall": 98.8,
+      "impact_skip_specificity": 99.36,
+      "impact_counts": {
+        "tp": 656,
+        "fn": 8,
+        "tn": 463,
+        "fp": 3
+      },
+      "tasks": {
+        "anli_direct_nli": {
+          "acc": 95.04,
+          "n": 262,
+          "loss": 0.1441,
+          "kl": 0.0992
+        },
+        "compare_noul": {
+          "acc": 96.4,
+          "n": 111,
+          "loss": 0.17
+        },
+        "consolidation_nli": {
+          "acc": 94.21,
+          "n": 242,
+          "loss": 0.2466
+        },
+        "consolidation_triage": {
+          "acc": 92.67,
+          "n": 491,
+          "loss": 0.2841
+        },
+        "depth": {
+          "acc": 95.38,
+          "n": 65,
+          "loss": 0.3466
+        },
+        "di_arts_taste": {
+          "acc": 89.29,
+          "n": 56,
+          "loss": 0.2141,
+          "kl": 0.1145
+        },
+        "di_coref_pragmatics": {
+          "acc": 91.38,
+          "n": 58,
+          "loss": 0.25,
+          "kl": 0.1711
+        },
+        "di_nli_faithfulness_sarcasm": {
+          "acc": 88.41,
+          "n": 69,
+          "loss": 0.2993,
+          "kl": 0.2311
+        },
+        "di_reasoning_retrieval": {
+          "acc": 97.56,
+          "n": 41,
+          "loss": 0.1913,
+          "kl": 0.1245
+        },
+        "di_stem_logic": {
+          "acc": 73.47,
+          "n": 49,
+          "loss": 0.6627,
+          "kl": 0.5143
+        },
+        "honcho_dialectic_rank": {
+          "acc": 100.0,
+          "n": 69,
+          "loss": 0.0639,
+          "kl": 0.0376
+        },
+        "honcho_dialectic_sufficiency": {
+          "acc": 99.11,
+          "n": 112,
+          "loss": 0.0744,
+          "kl": 0.0387
+        },
+        "honcho_dream_verify": {
+          "acc": 99.33,
+          "n": 150,
+          "loss": 0.0942,
+          "kl": 0.0459
+        },
+        "honcho_peer_attribution": {
+          "acc": 99.47,
+          "n": 187,
+          "loss": 0.0785,
+          "kl": 0.0428
+        },
+        "impact_depends": {
+          "acc": 98.55,
+          "n": 69,
+          "loss": 0.2271
+        },
+        "impact_direct": {
+          "acc": 100.0,
+          "n": 45,
+          "loss": 0.1272
+        },
+        "impact_hard_skip": {
+          "acc": 100.0,
+          "n": 71,
+          "loss": 0.0965,
+          "kl": 0.0551
+        },
+        "impact_living_add": {
+          "acc": 100.0,
+          "n": 48,
+          "loss": 0.154
+        },
+        "impact_living_skip": {
+          "acc": 100.0,
+          "n": 48,
+          "loss": 0.1356
+        },
+        "impact_maybe": {
+          "acc": 100.0,
+          "n": 69,
+          "loss": 0.1065
+        },
+        "impact_ood_pos": {
+          "acc": 98.72,
+          "n": 156,
+          "loss": 0.0927,
+          "kl": 0.0409
+        },
+        "impact_peer_card": {
+          "acc": 99.33,
+          "n": 150,
+          "loss": 0.0944,
+          "kl": 0.0272
+        },
+        "impact_rename": {
+          "acc": 99.12,
+          "n": 114,
+          "loss": 0.2377
+        },
+        "impact_skip": {
+          "acc": 98.89,
+          "n": 90,
+          "loss": 0.1568
+        },
+        "impact_wiki_add": {
+          "acc": 92.86,
+          "n": 70,
+          "loss": 0.4405
+        },
+        "impact_wiki_skip": {
+          "acc": 96.0,
+          "n": 50,
+          "loss": 0.4058
+        },
+        "keep_noul": {
+          "acc": 92.44,
+          "n": 238,
+          "loss": 0.3004
+        },
+        "keep_noul_dialogue": {
+          "acc": 100.0,
+          "n": 120,
+          "loss": 0.077
+        },
+        "rank": {
+          "acc": 97.35,
+          "n": 113,
+          "loss": 0.9903
+        },
+        "rank_long": {
+          "acc": 97.47,
+          "n": 79,
+          "loss": 1.1277
+        },
+        "reasoning_code_trace": {
+          "acc": 95.62,
+          "n": 137,
+          "loss": 0.2003
+        },
+        "reasoning_quant": {
+          "acc": 97.54,
+          "n": 122,
+          "loss": 0.1762
+        },
+        "replay_general": {
+          "acc": 91.18,
+          "n": 374,
+          "loss": 0.1437,
+          "kl": 0.018
+        },
+        "sufficient_clean": {
+          "acc": 94.47,
+          "n": 253,
+          "loss": 0.1744,
+          "kl": 0.0736
+        },
+        "sufficient_hotpot": {
+          "acc": 90.22,
+          "n": 92,
+          "loss": 0.2593,
+          "kl": 0.129
+        },
+        "sufficient_squad2": {
+          "acc": 94.57,
+          "n": 129,
+          "loss": 0.1723,
+          "kl": 0.0802
+        },
+        "sufficient_synth": {
+          "acc": 97.62,
+          "n": 42,
+          "loss": 0.0752,
+          "kl": 0.0296
+        },
+        "v4_coref_minimal_pair": {
+          "acc": 91.67,
+          "n": 24,
+          "loss": 0.1392,
+          "kl": 0.1059
+        },
+        "v51_impact_ood_hard_skip": {
+          "acc": 100.0,
+          "n": 150,
+          "loss": 0.0895,
+          "kl": 0.0457
+        },
+        "v51_keep_noul_dialogue_pos": {
+          "acc": 100.0,
+          "n": 47,
+          "loss": 0.0426,
+          "kl": 0.0269
+        },
+        "v51_rank_dialogue_long": {
+          "acc": 95.41,
+          "n": 109,
+          "loss": 0.4128
+        },
+        "v51_rank_long_40_80": {
+          "acc": 96.83,
+          "n": 126,
+          "loss": 0.8107
+        },
+        "v51_suf_partly": {
+          "acc": 93.83,
+          "n": 81,
+          "loss": 0.2764,
+          "kl": 0.1154
+        },
+        "v5_adversarial_sarcasm_nli": {
+          "acc": 100.0,
+          "n": 56,
+          "loss": 0.038,
+          "kl": 0.0137
+        },
+        "v5_epistemic_abstain": {
+          "acc": 100.0,
+          "n": 40,
+          "loss": 0.051,
+          "kl": 0.0195
+        },
+        "v5_quant_gsm8k_train": {
+          "acc": 82.11,
+          "n": 123,
+          "loss": 0.4875,
+          "kl": 0.4313
+        },
+        "v5_tool_routing": {
+          "acc": 97.33,
+          "n": 75,
+          "loss": 0.0693,
+          "kl": 0.0211
+        }
+      }
+    }
+  },
+  {
+    "step": 722,
+    "epoch": 2.0,
+    "metrics": {
+      "overall_acc": 95.39,
+      "macro_acc": 95.89,
+      "anchor_kl": null,
+      "ece": 3.45,
+      "brier": 0.0989,
+      "impact_catch_recall": 98.95,
+      "impact_skip_specificity": 99.36,
+      "impact_counts": {
+        "tp": 657,
+        "fn": 7,
+        "tn": 463,
+        "fp": 3
+      },
+      "tasks": {
+        "anli_direct_nli": {
+          "acc": 95.04,
+          "n": 262,
+          "loss": 0.147,
+          "kl": 0.1017
+        },
+        "compare_noul": {
+          "acc": 96.4,
+          "n": 111,
+          "loss": 0.1761
+        },
+        "consolidation_nli": {
+          "acc": 94.63,
+          "n": 242,
+          "loss": 0.2494
+        },
+        "consolidation_triage": {
+          "acc": 92.67,
+          "n": 491,
+          "loss": 0.2892
+        },
+        "depth": {
+          "acc": 95.38,
+          "n": 65,
+          "loss": 0.348
+        },
+        "di_arts_taste": {
+          "acc": 91.07,
+          "n": 56,
+          "loss": 0.2126,
+          "kl": 0.1148
+        },
+        "di_coref_pragmatics": {
+          "acc": 91.38,
+          "n": 58,
+          "loss": 0.2498,
+          "kl": 0.1717
+        },
+        "di_nli_faithfulness_sarcasm": {
+          "acc": 88.41,
+          "n": 69,
+          "loss": 0.3035,
+          "kl": 0.2351
+        },
+        "di_reasoning_retrieval": {
+          "acc": 97.56,
+          "n": 41,
+          "loss": 0.192,
+          "kl": 0.1263
+        },
+        "di_stem_logic": {
+          "acc": 73.47,
+          "n": 49,
+          "loss": 0.6675,
+          "kl": 0.5186
+        },
+        "honcho_dialectic_rank": {
+          "acc": 100.0,
+          "n": 69,
+          "loss": 0.0639,
+          "kl": 0.0379
+        },
+        "honcho_dialectic_sufficiency": {
+          "acc": 99.11,
+          "n": 112,
+          "loss": 0.0718,
+          "kl": 0.0364
+        },
+        "honcho_dream_verify": {
+          "acc": 100.0,
+          "n": 150,
+          "loss": 0.0912,
+          "kl": 0.0431
+        },
+        "honcho_peer_attribution": {
+          "acc": 99.47,
+          "n": 187,
+          "loss": 0.0766,
+          "kl": 0.0433
+        },
+        "impact_depends": {
+          "acc": 98.55,
+          "n": 69,
+          "loss": 0.2145
+        },
+        "impact_direct": {
+          "acc": 100.0,
+          "n": 45,
+          "loss": 0.1272
+        },
+        "impact_hard_skip": {
+          "acc": 100.0,
+          "n": 71,
+          "loss": 0.0962,
+          "kl": 0.0546
+        },
+        "impact_living_add": {
+          "acc": 100.0,
+          "n": 48,
+          "loss": 0.1539
+        },
+        "impact_living_skip": {
+          "acc": 100.0,
+          "n": 48,
+          "loss": 0.1356
+        },
+        "impact_maybe": {
+          "acc": 100.0,
+          "n": 69,
+          "loss": 0.1065
+        },
+        "impact_ood_pos": {
+          "acc": 98.08,
+          "n": 156,
+          "loss": 0.0966,
+          "kl": 0.0436
+        },
+        "impact_peer_card": {
+          "acc": 99.33,
+          "n": 150,
+          "loss": 0.0942,
+          "kl": 0.0288
+        },
+        "impact_rename": {
+          "acc": 99.12,
+          "n": 114,
+          "loss": 0.2381
+        },
+        "impact_skip": {
+          "acc": 98.89,
+          "n": 90,
+          "loss": 0.1645
+        },
+        "impact_wiki_add": {
+          "acc": 95.71,
+          "n": 70,
+          "loss": 0.4279
+        },
+        "impact_wiki_skip": {
+          "acc": 96.0,
+          "n": 50,
+          "loss": 0.4164
+        },
+        "keep_noul": {
+          "acc": 92.02,
+          "n": 238,
+          "loss": 0.3093
+        },
+        "keep_noul_dialogue": {
+          "acc": 100.0,
+          "n": 120,
+          "loss": 0.077
+        },
+        "rank": {
+          "acc": 98.23,
+          "n": 113,
+          "loss": 0.9899
+        },
+        "rank_long": {
+          "acc": 98.73,
+          "n": 79,
+          "loss": 1.1235
+        },
+        "reasoning_code_trace": {
+          "acc": 95.62,
+          "n": 137,
+          "loss": 0.1992
+        },
+        "reasoning_quant": {
+          "acc": 96.72,
+          "n": 122,
+          "loss": 0.17
+        },
+        "replay_general": {
+          "acc": 90.91,
+          "n": 374,
+          "loss": 0.146,
+          "kl": 0.0186
+        },
+        "sufficient_clean": {
+          "acc": 94.47,
+          "n": 253,
+          "loss": 0.1708,
+          "kl": 0.0721
+        },
+        "sufficient_hotpot": {
+          "acc": 91.3,
+          "n": 92,
+          "loss": 0.2542,
+          "kl": 0.1264
+        },
+        "sufficient_squad2": {
+          "acc": 94.57,
+          "n": 129,
+          "loss": 0.1756,
+          "kl": 0.0823
+        },
+        "sufficient_synth": {
+          "acc": 97.62,
+          "n": 42,
+          "loss": 0.0758,
+          "kl": 0.0303
+        },
+        "v4_coref_minimal_pair": {
+          "acc": 91.67,
+          "n": 24,
+          "loss": 0.1382,
+          "kl": 0.1056
+        },
+        "v51_impact_ood_hard_skip": {
+          "acc": 100.0,
+          "n": 150,
+          "loss": 0.089,
+          "kl": 0.0446
+        },
+        "v51_keep_noul_dialogue_pos": {
+          "acc": 100.0,
+          "n": 47,
+          "loss": 0.0445,
+          "kl": 0.0299
+        },
+        "v51_rank_dialogue_long": {
+          "acc": 95.41,
+          "n": 109,
+          "loss": 0.4088
+        },
+        "v51_rank_long_40_80": {
+          "acc": 96.83,
+          "n": 126,
+          "loss": 0.813
+        },
+        "v51_suf_partly": {
+          "acc": 93.83,
+          "n": 81,
+          "loss": 0.2766,
+          "kl": 0.1102
+        },
+        "v5_adversarial_sarcasm_nli": {
+          "acc": 100.0,
+          "n": 56,
+          "loss": 0.0373,
+          "kl": 0.013
+        },
+        "v5_epistemic_abstain": {
+          "acc": 100.0,
+          "n": 40,
+          "loss": 0.0504,
+          "kl": 0.019
+        },
+        "v5_quant_gsm8k_train": {
+          "acc": 81.3,
+          "n": 123,
+          "loss": 0.4934,
+          "kl": 0.4358
+        },
+        "v5_tool_routing": {
+          "acc": 97.33,
+          "n": 75,
+          "loss": 0.0697,
+          "kl": 0.0213
+        }
+      }
+    }
+  }
+]

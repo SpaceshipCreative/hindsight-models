@@ -1,0 +1,46 @@
+{
+  "model": "/home/ubuntu/models/harrier_v2_sweep/v2a_best_a0_7",
+  "mode": "unprefixed",
+  "query_prompt": "",
+  "max_seq_length": 32768,
+  "tei_url": null,
+  "longembed_needle_passkey_detail": {
+    "LEMBNeedleRetrieval": 66.75,
+    "LEMBPasskeyRetrieval": 79.0
+  },
+  "longembed_needle_passkey": 72.9,
+  "pooling_mode": "lasttoken",
+  "beam_100k_chunks": {
+    "questions": 355,
+    "recall_at_1": 33.8,
+    "recall_at_10": 76.6,
+    "recall_at_50": 95.5,
+    "recall_at_100": 97.7,
+    "cosine_calibration": {
+      "positive_max": {
+        "n": 355,
+        "mean": 0.5736,
+        "std": 0.1132,
+        "p10": 0.4318,
+        "p50": 0.5756,
+        "p90": 0.7131,
+        "p95": 0.7343,
+        "p99": 0.7977,
+        "frac_ge_030": 0.9775,
+        "frac_ge_070": 0.1408
+      },
+      "random_non_gold": {
+        "n": 3550,
+        "mean": 0.3495,
+        "std": 0.1086,
+        "p10": 0.2088,
+        "p50": 0.3453,
+        "p90": 0.4922,
+        "p95": 0.5331,
+        "p99": 0.6124,
+        "frac_ge_030": 0.6606,
+        "frac_ge_070": 0.0011
+      }
+    }
+  }
+}

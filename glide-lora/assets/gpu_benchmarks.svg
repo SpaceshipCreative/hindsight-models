@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 505" width="1040" height="505" role="img" aria-label="AMMiE-2B Single-Pass GPU Benchmarks across BF16, FP8, and NVFP4 QAD">
+  <defs>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 11.5px; font-weight: 400; fill: #475569; }
+      .panel-title { font-size: 13.5px; font-weight: 700; fill: #0f172a; }
+      .panel-sub { font-size: 10.5px; fill: #64748b; }
+      .tick { font-size: 10.5px; fill: #64748b; }
+      .xlabel { font-size: 11px; font-weight: 600; fill: #334155; }
+      .val { font-size: 9px; font-weight: 700; fill: #1e293b; }
+      .val-fp4 { font-size: 9px; font-weight: 700; fill: #5b21b6; }
+      .badge-fp4 { font-size: 9.5px; font-weight: 700; fill: #6d28d9; }
+      .legend { font-size: 11px; font-weight: 500; fill: #334155; }
+      .kpi-title-b { font-size: 11px; font-weight: 700; fill: #1e40af; }
+      .kpi-title-a { font-size: 11px; font-weight: 700; fill: #92400e; }
+      .kpi-title-v { font-size: 11px; font-weight: 700; fill: #5b21b6; }
+      .kpi-val { font-size: 10.5px; font-weight: 500; fill: #334155; }
+    </style>
+  </defs>
+  <rect x="0.5" y="0.5" width="1039" height="504" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="28" y="34" class="title">AMMiE-2B Inference Engine Benchmarks (BF16, FP8, and NVFP4 QAD)</text>
+  <text x="28" y="53" class="subtitle">Single-Pass Bidirectional Decision Model (0 Decode Tokens) | FastGlide Triton + Native CUDA FP4 + Fused Quant Epilogues + CUDA Graphs</text>
+  <rect x="28" y="68" width="12" height="12" rx="2" fill="#3b82f6"/>
+  <text x="45" y="78" class="legend">RTX 3090 BF16 (FastGlide)</text>
+  <rect x="225" y="68" width="12" height="12" rx="2" fill="#10b981"/>
+  <text x="242" y="78" class="legend">RTX PRO 6000 BF16 (FastGlide)</text>
+  <rect x="445" y="68" width="12" height="12" rx="2" fill="#f59e0b"/>
+  <text x="462" y="78" class="legend">RTX PRO 6000 FP8 (+ Fused Epilogues)</text>
+  <rect x="710" y="68" width="12" height="12" rx="2" fill="#7c3aed"/>
+  <text x="727" y="78" class="legend">RTX PRO 6000 NVFP4 QAD (+ CUDA FP4 + Fused)</text>
+  <text x="54.0" y="110" class="panel-title">Single-Pass Decision Latency (ms)</text>
+  <text x="54.0" y="124" class="panel-sub">Lower is better (full prefill + 255-way readout; B=1)</text>
+  <line x1="54.0" y1="358.0" x2="488.0" y2="358.0" stroke="#94a3b8" stroke-width="1"/>
+  <text x="46.0" y="361.5" text-anchor="end" class="tick">0</text>
+  <line x1="54.0" y1="314.0" x2="488.0" y2="314.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="46.0" y="317.5" text-anchor="end" class="tick">30</text>
+  <line x1="54.0" y1="270.0" x2="488.0" y2="270.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="46.0" y="273.5" text-anchor="end" class="tick">60</text>
+  <line x1="54.0" y1="226.0" x2="488.0" y2="226.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="46.0" y="229.5" text-anchor="end" class="tick">90</text>
+  <line x1="54.0" y1="182.0" x2="488.0" y2="182.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="46.0" y="185.5" text-anchor="end" class="tick">120</text>
+  <line x1="54.0" y1="138.0" x2="488.0" y2="138.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="46.0" y="141.5" text-anchor="end" class="tick">150</text>
+  <rect x="71.0" y="342.7" width="24" height="15.3" rx="3" fill="#3b82f6"/>
+  <text x="83.0" y="338.2" text-anchor="middle" class="val">10.4</text>
+  <rect x="101.0" y="349.9" width="24" height="8.1" rx="3" fill="#10b981"/>
+  <text x="113.0" y="345.4" text-anchor="middle" class="val">5.51</text>
+  <rect x="131.0" y="351.8" width="24" height="6.2" rx="3" fill="#f59e0b"/>
+  <text x="143.0" y="347.3" text-anchor="middle" class="val">4.22</text>
+  <rect x="161.0" y="352.7" width="24" height="5.3" rx="3" fill="#7c3aed"/>
+  <text x="173.0" y="348.2" text-anchor="middle" class="val-fp4">3.62</text>
+  <text x="128.0" y="376.0" text-anchor="middle" class="xlabel">B=1, T=256</text>
+  <text x="128.0" y="390.0" text-anchor="middle" class="badge-fp4">11.8x eager / 1.52x BF16</text>
+  <rect x="215.0" y="304.3" width="24" height="53.7" rx="3" fill="#3b82f6"/>
+  <text x="227.0" y="299.8" text-anchor="middle" class="val">36.6</text>
+  <rect x="245.0" y="333.4" width="24" height="24.6" rx="3" fill="#10b981"/>
+  <text x="257.0" y="328.9" text-anchor="middle" class="val">16.8</text>
+  <rect x="275.0" y="342.3" width="24" height="15.7" rx="3" fill="#f59e0b"/>
+  <text x="287.0" y="337.8" text-anchor="middle" class="val">10.7</text>
+  <rect x="305.0" y="345.4" width="24" height="12.6" rx="3" fill="#7c3aed"/>
+  <text x="317.0" y="340.9" text-anchor="middle" class="val-fp4">8.61</text>
+  <text x="272.0" y="376.0" text-anchor="middle" class="xlabel">B=1, T=1024</text>
+  <text x="272.0" y="390.0" text-anchor="middle" class="badge-fp4">5.0x eager / 1.95x BF16</text>
+  <rect x="359.0" y="155.9" width="24" height="202.1" rx="3" fill="#3b82f6"/>
+  <text x="371.0" y="151.4" text-anchor="middle" class="val">137.8</text>
+  <rect x="389.0" y="272.7" width="24" height="85.3" rx="3" fill="#10b981"/>
+  <text x="401.0" y="268.2" text-anchor="middle" class="val">58.2</text>
+  <rect x="419.0" y="300.6" width="24" height="57.4" rx="3" fill="#f59e0b"/>
+  <text x="431.0" y="296.1" text-anchor="middle" class="val">39.2</text>
+  <rect x="449.0" y="313.1" width="24" height="44.9" rx="3" fill="#7c3aed"/>
+  <text x="461.0" y="308.6" text-anchor="middle" class="val-fp4">30.6</text>
+  <text x="416.0" y="376.0" text-anchor="middle" class="xlabel">B=1, T=4096</text>
+  <text x="416.0" y="390.0" text-anchor="middle" class="badge-fp4">2.8x eager / 1.90x BF16</text>
+  <text x="556.0" y="110" class="panel-title">FastGlide Prefill Throughput (K tok/s)</text>
+  <text x="556.0" y="124" class="panel-sub">Higher is better (0 decode tokens; up to 2.06x over BF16)</text>
+  <line x1="556.0" y1="358.0" x2="1012.0" y2="358.0" stroke="#94a3b8" stroke-width="1"/>
+  <text x="548.0" y="361.5" text-anchor="end" class="tick">0K</text>
+  <line x1="556.0" y1="303.0" x2="1012.0" y2="303.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="548.0" y="306.5" text-anchor="end" class="tick">40K</text>
+  <line x1="556.0" y1="248.0" x2="1012.0" y2="248.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="548.0" y="251.5" text-anchor="end" class="tick">80K</text>
+  <line x1="556.0" y1="193.0" x2="1012.0" y2="193.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="548.0" y="196.5" text-anchor="end" class="tick">120K</text>
+  <line x1="556.0" y1="138.0" x2="1012.0" y2="138.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="548.0" y="141.5" text-anchor="end" class="tick">160K</text>
+  <rect x="566.0" y="324.2" width="21" height="33.8" rx="3" fill="#3b82f6"/>
+  <text x="576.5" y="319.7" text-anchor="middle" class="val">24.6K</text>
+  <rect x="591.0" y="294.2" width="21" height="63.8" rx="3" fill="#10b981"/>
+  <text x="601.5" y="289.7" text-anchor="middle" class="val">46.4K</text>
+  <rect x="616.0" y="274.5" width="21" height="83.5" rx="3" fill="#f59e0b"/>
+  <text x="626.5" y="270.0" text-anchor="middle" class="val">60.7K</text>
+  <rect x="641.0" y="260.8" width="21" height="97.2" rx="3" fill="#7c3aed"/>
+  <text x="651.5" y="256.3" text-anchor="middle" class="val-fp4">70.7K</text>
+  <text x="614.0" y="376.0" text-anchor="middle" class="xlabel">B=1</text>
+  <text x="614.0" y="390.0" text-anchor="middle" class="tick">T=256</text>
+  <rect x="680.0" y="319.6" width="21" height="38.4" rx="3" fill="#3b82f6"/>
+  <text x="690.5" y="315.1" text-anchor="middle" class="val">27.9K</text>
+  <rect x="705.0" y="274.0" width="21" height="84.0" rx="3" fill="#10b981"/>
+  <text x="715.5" y="269.5" text-anchor="middle" class="val">61.1K</text>
+  <rect x="730.0" y="226.1" width="21" height="131.9" rx="3" fill="#f59e0b"/>
+  <text x="740.5" y="221.6" text-anchor="middle" class="val">95.9K</text>
+  <rect x="755.0" y="194.4" width="21" height="163.6" rx="3" fill="#7c3aed"/>
+  <text x="765.5" y="189.9" text-anchor="middle" class="val-fp4">119K</text>
+  <text x="728.0" y="376.0" text-anchor="middle" class="xlabel">B=1</text>
+  <text x="728.0" y="390.0" text-anchor="middle" class="tick">T=1024</text>
+  <rect x="794.0" y="313.2" width="21" height="44.8" rx="3" fill="#3b82f6"/>
+  <text x="804.5" y="308.7" text-anchor="middle" class="val">32.6K</text>
+  <rect x="819.0" y="259.8" width="21" height="98.2" rx="3" fill="#10b981"/>
+  <text x="829.5" y="255.3" text-anchor="middle" class="val">71.4K</text>
+  <rect x="844.0" y="206.8" width="21" height="151.2" rx="3" fill="#f59e0b"/>
+  <text x="854.5" y="202.2" text-anchor="middle" class="val">110K</text>
+  <rect x="869.0" y="155.7" width="21" height="202.3" rx="3" fill="#7c3aed"/>
+  <text x="879.5" y="151.2" text-anchor="middle" class="val-fp4">147K</text>
+  <text x="842.0" y="376.0" text-anchor="middle" class="xlabel">Batched</text>
+  <text x="842.0" y="390.0" text-anchor="middle" class="tick">8K-16K</text>
+  <rect x="908.0" y="314.3" width="21" height="43.7" rx="3" fill="#3b82f6"/>
+  <text x="918.5" y="309.8" text-anchor="middle" class="val">31.8K</text>
+  <rect x="933.0" y="262.0" width="21" height="96.0" rx="3" fill="#10b981"/>
+  <text x="943.5" y="257.5" text-anchor="middle" class="val">69.8K</text>
+  <rect x="958.0" y="210.1" width="21" height="147.9" rx="3" fill="#f59e0b"/>
+  <text x="968.5" y="205.6" text-anchor="middle" class="val">108K</text>
+  <rect x="983.0" y="162.8" width="21" height="195.2" rx="3" fill="#7c3aed"/>
+  <text x="993.5" y="158.2" text-anchor="middle" class="val-fp4">142K</text>
+  <text x="956.0" y="376.0" text-anchor="middle" class="xlabel">Varlen</text>
+  <text x="956.0" y="390.0" text-anchor="middle" class="tick">16x Mix</text>
+  <rect x="28" y="414" width="316" height="68" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
+  <text x="40" y="434" class="kpi-title-b">BF16 Reference (3.51 GiB)</text>
+  <text x="40" y="453" class="kpi-val">RTX 3090: 10.40 ms | 32.6K tok/s peak</text>
+  <text x="40" y="469" class="kpi-val">RTX PRO 6000: 5.51 ms | 73.3K tok/s peak</text>
+  <rect x="362" y="414" width="316" height="68" rx="8" fill="#fffbeb" stroke="#fde68a" stroke-width="1"/>
+  <text x="374" y="434" class="kpi-title-a">FP8 W8A8 (2.28 GiB, -35% | Lossless)</text>
+  <text x="374" y="453" class="kpi-val">PRO 6000: 4.22 ms (B=1, T=256) | 111.5K peak</text>
+  <text x="374" y="469" class="kpi-val">1.54x vs BF16 | McNemar p=0.511 | Ada/Hopper/BW</text>
+  <rect x="696" y="414" width="316" height="68" rx="8" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1"/>
+  <text x="708" y="434" class="kpi-title-v">NVFP4 QAD (1.89 GiB, -46% | Blackwell)</text>
+  <text x="708" y="453" class="kpi-val">PRO 6000: 3.62 ms (B=1, T=256) | 147.1K peak</text>
+  <text x="708" y="469" class="kpi-val">2.06x vs BF16 (11.8x vs eager) | McNemar p=0.107</text>
+</svg>

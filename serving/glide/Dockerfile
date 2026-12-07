@@ -1,12 +1,14 @@
 FROM vllm/vllm-openai:v0.32.0
 
-# Install flash-linear-attention + fla-core so GLiDE linear-attention layers use fast GPU FLA/Triton kernels
+LABEL org.opencontainers.image.title="AMMiE-2B-Inference-Engine"
+LABEL org.opencontainers.image.description="FastGlide custom Triton and CUDA serving container for AMMiE-2B (BF16, FP8, and NVFP4 QAD)"
+LABEL org.opencontainers.image.source="https://github.com/SpaceshipCreative/AMMiE-2B-Inference-Engine"
+
+# Install flash-linear-attention + fla-core so AMMiE-2B GatedDeltaNet layers use fast GPU FLA/Triton kernels
 RUN python3 -m pip install --no-cache-dir --no-deps fla-core==0.5.2 flash-linear-attention==0.5.2 \
     && python3 -c "import fla; from fla.ops.gated_delta_rule import chunk_gated_delta_rule, fused_recurrent_gated_delta_rule; import torch; print(\"FLA OK:\", chunk_gated_delta_rule, \"CUDA:\", torch.version.cuda)"
 
-# causal-conv1d from source for sm_120 (Blackwell). GLiDE's depthwise conv layers call
-# causal_conv1d_fn/causal_conv1d_update; without the extension both silently fall back to
-# slow PyTorch loops (the startup warning "causal_conv1d is not installed").
+# causal-conv1d from source for the target GPU arch (default sm_120 Blackwell; override via CUDA_ARCH_LIST)
 ARG CUDA_ARCH_LIST="12.0;12.0+ptx"
 RUN apt-get update && apt-get install -y --no-install-recommends git ninja-build build-essential \
     && rm -rf /var/lib/apt/lists/* \
@@ -28,8 +30,10 @@ RUN cd /tmp/causal-conv1d && TORCH_CUDA_ARCH_LIST="${CUDA_ARCH_LIST}" FORCE_CUDA
     && python3 -c "import causal_conv1d; print(\"causal_conv1d\", causal_conv1d.__version__)" \
     && rm -rf /tmp/causal-conv1d
 
-# Bake fast_glide fused Triton kernels into the container (opt-in via GLIDE_FAST_KERNELS=1).
+# Bake fast_glide fused Triton + native CUDA FP4/FP8 kernels into the container (opt-in via GLIDE_FAST_KERNELS=1).
 COPY fast_glide /opt/fast_glide
+COPY entrypoint.sh /opt/entrypoint.sh
+RUN chmod +x /opt/entrypoint.sh
 
 # Optional per-process VRAM cap (CUDA_MEMORY_FRACTION) + opt-in fast_glide hook (GLIDE_FAST_KERNELS=1).
 # Installed as a .pth hook in dist-packages so Ubuntu's /usr/lib/python3.12/sitecustomize.py never shadows it.
@@ -59,15 +63,22 @@ _init()
 PY
 RUN echo 'import sys; sys.path.insert(0, "/opt") if "/opt" not in sys.path else None; import fast_glide_autoload' > /usr/local/lib/python3.12/dist-packages/fast_glide_autoload.pth
 
-ENV PYTHONPATH=/model:/opt
+ENV PYTHONPATH=/opt
 ENV PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 ENV TRITON_CACHE_DIR=/opt/triton-cache
-ENV GLIDE_MODEL=/model
-ENV GLIDE_MODEL_NAME=glide-2b
+ENV PORT=8001
+
+# Quantization selector and paths (BF16, FP8, NVFP4 QAD)
+ENV AMMIE_QUANT=bf16
+ENV AMMIE_BF16_PATH=/models/AMMiE-2B
+ENV AMMIE_FP8_PATH=/models/AMMiE-2B-FP8
+ENV AMMIE_NVFP4_QAD_PATH=/models/AMMiE-2B-NVFP4-QAD
+
+ENV GLIDE_MODEL_NAME=ammie-2b
 ENV GLIDE_FAST_KERNELS=1
-ENV GLIDE_FAST_ARCH=blackwell
+ENV GLIDE_FAST_ARCH=auto
 ENV GLIDE_MAX_BATCH=16
 ENV GLIDE_TOKEN_BUDGET=16384
 
 EXPOSE 8001
-ENTRYPOINT ["uvicorn", "glide.server:app", "--host", "0.0.0.0", "--port", "8001"]
+ENTRYPOINT ["/opt/entrypoint.sh"]

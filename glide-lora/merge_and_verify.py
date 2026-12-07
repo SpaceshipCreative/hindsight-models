@@ -1,11 +1,17 @@
-"""Merge one or more trained GLiDE-2B LoRA/DoRA adapters into a drop-in GLiDE checkpoint.
+"""Merge one or more trained GLiDE-2B LoRA/rsLoRA/DoRA adapters into a standalone GLiDE checkpoint.
 
-Supports:
-- Single adapter merge (backwards compatible via `--adapter-dir`)
-- Multi-adapter Checkpoint Souping (SWA / GLiDE arXiv:2611.26509) via `--adapter-dirs ... --merge-method soup`
-- Multi-adapter TIES-Merging (arXiv:2306.17081) via `--adapter-dirs ... --merge-method ties --ties-density 0.5`
-- WiSE-FT base interpolation (arXiv:2109.01903) via `--wise-alpha 0.7` (`W = W_base + alpha * delta`)
-- Optional calibrated temperature override + full drop-in reload logit parity verification.
+Single unified path:
+- Extracts exact float32 weight deltas per adapter (`Glide.from_pretrained(..., dtype=torch.float32)`)
+  so soup averaging and WiSE-FT scaling never suffer double bf16 rounding.
+- Copies all non-weight base files (`config.json`, `decision_config.json`, `readout.safetensors`,
+  tokenizer, `glide/`, `LICENSE`, `NOTICE`, `licenses/`, `assets/`, etc.) unchanged, while skipping
+  `.cache/`, `__pycache__/`, and the base `README.md` (write your own model card before publishing).
+- Patches only the exact tensors touched by the adapter(s) inside the base safetensors shard(s),
+  leaving every untouched tensor (including any vision tower or fp32 parameters) byte-identical with
+  its original key, dtype, and `{"format": "pt"}` metadata.
+- Logs bf16 grid-snap diagnostics (`erased_frac`, `rel_l2_err`) and supports optional unbiased
+  stochastic rounding (`--rounding stochastic`).
+- Optionally runs the full `train_glide_lora.evaluate()` verification on the reloaded checkpoint.
 """
 from __future__ import annotations
 
@@ -13,142 +19,73 @@ import argparse
 import json
 import shutil
 import sys
+import time
 from pathlib import Path
 
 import torch
 from peft import PeftModel
+from safetensors import safe_open
 from safetensors.torch import save_file
 
 
-def _ties_merge_deltas(
-    deltas: list[torch.Tensor],
-    weights: list[float],
-    density: float,
-) -> torch.Tensor:
-    """TIES-Merging (Trim -> Elect Sign -> Disjoint Weighted Mean) for one tensor."""
-    trimmed = []
-    for d in deltas:
-        if 0.0 < density < 1.0 and d.numel() > 1:
-            k = max(1, int(round(d.numel() * density)))
-            flat = d.abs().view(-1)
-            if k < flat.numel():
-                thresh = torch.kthvalue(flat, flat.numel() - k + 1).values
-                d_trim = torch.where(d.abs() >= thresh, d, torch.zeros_like(d))
-            else:
-                d_trim = d
-        else:
-            d_trim = d
-        trimmed.append(d_trim)
-
-    weighted_sum = torch.zeros_like(trimmed[0])
-    for d_t, w in zip(trimmed, weights):
-        weighted_sum = weighted_sum + w * d_t
-    elected_sign = torch.sign(weighted_sum)
-
-    num = torch.zeros_like(trimmed[0])
-    den = torch.zeros_like(trimmed[0])
-    for d_t, w in zip(trimmed, weights):
-        agree = (torch.sign(d_t) == elected_sign) & (d_t != 0)
-        num = num + torch.where(agree, w * d_t, torch.zeros_like(d_t))
-        den = den + torch.where(agree, torch.full_like(d_t, w), torch.zeros_like(d_t))
-
-    return torch.where(den > 0, num / den.clamp(min=1e-8), torch.zeros_like(num))
+def sr_bf16(x: torch.Tensor, gen: torch.Generator | None = None) -> torch.Tensor:
+    """Unbiased stochastic rounding from float32 -> bfloat16 (weights are finite, no inf/overflow)."""
+    x32 = x.to(torch.float32).contiguous()
+    noise = torch.randint(0, 1 << 16, x32.shape, dtype=torch.int32, device=x32.device, generator=gen)
+    rounded = (x32.view(torch.int32) + noise) & (-65536)
+    return rounded.view(torch.float32).to(torch.bfloat16)
 
 
-def _merge_delta_dicts(
-    base_sd: dict[str, torch.Tensor],
-    delta_list: list[dict[str, torch.Tensor]],
-    weights: list[float],
-    method: str,
-    ties_density: float,
-    wise_alpha: float,
+def snap_stats(w_orig: torch.Tensor, scaled_delta: torch.Tensor, stored: torch.Tensor) -> tuple[float, float]:
+    """Return (fraction of nonzero delta entries erased by cast, relative L2 error of stored delta)."""
+    w32 = w_orig.float()
+    kept = stored.float() - w32
+    d_norm = scaled_delta.norm().item()
+    erased = (kept == 0).float().mean().item()
+    rel_err = ((kept - scaled_delta).norm().item() / d_norm) if d_norm > 0 else 0.0
+    return erased, rel_err
+
+
+def extract_adapter_deltas_fp32(
+    base_dir: Path,
+    adapter_dir: str,
+    device: str,
+    glide_cls: type,
 ) -> dict[str, torch.Tensor]:
-    """Combine adapter delta dicts via soup or TIES and apply WiSE-FT interpolation."""
-    w_sum = sum(weights)
-    norm_w = [w / w_sum for w in weights]
-    merged: dict[str, torch.Tensor] = {}
-
-    for k, base_t in base_sd.items():
-        if not base_t.is_floating_point():
-            merged[k] = base_t.clone()
-            continue
-        k_deltas = [d[k] for d in delta_list if k in d]
-        if not k_deltas:
-            merged[k] = base_t.clone()
-            continue
-
-        if len(k_deltas) == 1:
-            comb_delta = k_deltas[0]
-        elif method == "ties":
-            comb_delta = _ties_merge_deltas(k_deltas, norm_w, density=ties_density)
-        else:
-            comb_delta = torch.zeros_like(k_deltas[0])
-            for d_t, w in zip(k_deltas, norm_w):
-                comb_delta = comb_delta + w * d_t
-
-        merged[k] = (base_t.float() + wise_alpha * comb_delta).to(dtype=torch.bfloat16).contiguous()
-
-    return merged
-
-
-def _build_test_cases() -> list[tuple[str, dict]]:
-    return [
-        (
-            "Page topic: payments-api service architecture\n\n"
-            "New memory: As of May 2026, the payments-api service has been renamed to checkout-core and moved to port 9090.\n\n"
-            "The page as it reads now:\nThe payments-api service handles card authorization on port 8080.",
-            {
-                "impact": {
-                    "type": "choice",
-                    "instructions": (
-                        "Is the new memory about the page's topic, or about anything the topic depends on (a "
-                        "dependency, vendor, date, person or system the topic relies on)? A memory that could "
-                        "threaten, block, delay or change what the topic is about counts, even when it never names "
-                        "the topic. Answer no only when it concerns a different subject altogether."
-                    ),
-                    "criteria": {
-                        "yes": "Yes, it concerns the page's topic or something it depends on",
-                        "maybe": "Possibly, it might affect the topic or something it relies on",
-                        "unsure": "Unclear whether it bears on the topic",
-                        "depends": "It concerns something the topic relies on (a vendor, dependency, date, person or system)",
-                        "no": "No, a different subject altogether: nothing this page covers or relies on",
-                    },
-                }
-            },
-        ),
-        (
-            "Question: Which team owns the billing gateway and what database does it use?\n\n"
-            "Evidence:\nThe billing gateway is owned by the FinOps Platform team.",
-            {
-                "sufficient": {
-                    "type": "score",
-                    "instructions": (
-                        "Does the evidence above answer the question? Judge only what the evidence states, "
-                        "not what could be guessed from it."
-                    ),
-                    "criteria": [
-                        "The evidence does not answer the question",
-                        "The evidence answers part of the question; something it asks is missing",
-                        "The evidence fully answers the question",
-                    ],
-                }
-            },
-        ),
-    ]
+    """Extract exact float32 ΔW = W_merged - W_base for every backbone tensor touched by the adapter."""
+    g = glide_cls.from_pretrained(str(base_dir), device=device, dtype=torch.float32, vision=False)
+    base_sd = {
+        k: v.detach().to("cpu", dtype=torch.float32, copy=True)
+        for k, v in g.network.backbone.state_dict().items()
+        if v.is_floating_point() and not (k.endswith(".inv_freq") or k.endswith(".original_inv_freq"))
+    }
+    merged_bb = PeftModel.from_pretrained(g.network.backbone, adapter_dir).merge_and_unload()
+    merged_sd = merged_bb.state_dict()
+    deltas: dict[str, torch.Tensor] = {}
+    for k, b_t in base_sd.items():
+        m_t = merged_sd[k].detach().to("cpu", dtype=torch.float32)
+        if not torch.equal(m_t, b_t):
+            deltas[k] = m_t - b_t
+    del g, merged_bb, merged_sd, base_sd
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    return deltas
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="Merge GLiDE-2B LoRA/DoRA adapter(s) into a standalone GLiDE directory")
-    p.add_argument("--base-model-dir", required=True)
-    p.add_argument("--adapter-dir", default=None, help="Single adapter directory (backwards compatible)")
-    p.add_argument("--adapter-dirs", nargs="+", default=None, help="Multiple adapter dirs for checkpoint souping or TIES-Merging")
-    p.add_argument("--adapter-weights", nargs="+", type=float, default=None, help="Optional per-adapter weights matching --adapter-dirs")
-    p.add_argument("--merge-method", choices=["soup", "ties"], default="soup", help="Multi-adapter merge algorithm")
-    p.add_argument("--ties-density", type=float, default=0.5, help="Fraction of top-|delta| entries kept per tensor in TIES-Merging")
-    p.add_argument("--wise-alpha", type=float, default=1.0, help="WiSE-FT base interpolation weight (1.0 = full adapter, 0.5 = 50/50 base+adapter)")
-    p.add_argument("--output-dir", required=True)
-    p.add_argument("--device", default="cuda:0")
-    p.add_argument("--temperature", type=float, default=None, help="Optional calibrated temperature to write into decision_config.json")
+    p = argparse.ArgumentParser(description="Merge GLiDE-2B LoRA/rsLoRA/DoRA adapter(s) into a drop-in GLiDE directory")
+    p.add_argument("--base-model-dir", required=True, help="Path to local base fastino/GLiDE-2B directory")
+    p.add_argument("--adapter-dir", default=None, help="Single adapter directory")
+    p.add_argument("--adapter-dirs", nargs="+", default=None, help="Multiple adapter directories for checkpoint souping")
+    p.add_argument("--adapter-weights", nargs="+", type=float, default=None, help="Optional per-adapter soup weights")
+    p.add_argument("--wise-alpha", type=float, default=1.0, help="WiSE-FT base interpolation alpha (W = W_base + alpha * ΔW)")
+    p.add_argument("--rounding", choices=["nearest", "stochastic"], default="nearest", help="Final bf16 rounding mode")
+    p.add_argument("--seed", type=int, default=42, help="RNG seed for stochastic bf16 rounding")
+    p.add_argument("--output-dir", required=True, help="Destination directory for merged GLiDE checkpoint")
+    p.add_argument("--device", default="cuda:0", help="Device used for fp32 adapter delta extraction and optional eval")
+    p.add_argument("--verify-val-file", default=None, help="Optional val.jsonl to evaluate reloaded merged model via train_glide_lora.evaluate()")
+    p.add_argument("--verify-max-len", type=int, default=6144, help="max_len passed to evaluate() when --verify-val-file is set")
+    p.add_argument("--verify-out-json", default=None, help="Optional path to save full verification eval metrics JSON")
     args = p.parse_args()
 
     adapters: list[str] = []
@@ -162,9 +99,11 @@ def main() -> None:
     if args.adapter_weights is not None:
         if len(args.adapter_weights) != len(adapters):
             p.error("--adapter-weights length must match number of adapters")
-        weights = list(args.adapter_weights)
+        raw_weights = list(args.adapter_weights)
     else:
-        weights = [1.0] * len(adapters)
+        raw_weights = [1.0] * len(adapters)
+    w_sum = sum(raw_weights)
+    norm_weights = [w / w_sum for w in raw_weights]
 
     base_dir = Path(args.base_model_dir).resolve()
     out_dir = Path(args.output_dir).resolve()
@@ -173,141 +112,160 @@ def main() -> None:
     sys.path.insert(0, str(base_dir))
     from glide.model import Glide, LM_PREFIX
 
-    test_cases = _build_test_cases()
+    # 1. Stream exact fp32 deltas one adapter at a time (keeps RAM bounded)
+    t0 = time.time()
+    print(
+        f"[merge] Streaming fp32 soup over {len(adapters)} adapter(s) "
+        f"(weights={[round(w, 4) for w in norm_weights]}, wise_alpha={args.wise_alpha}, rounding={args.rounding})",
+        flush=True,
+    )
+    comb: dict[str, torch.Tensor] = {}
+    for idx, (wi, adir) in enumerate(zip(norm_weights, adapters)):
+        print(f"[merge] ({idx + 1}/{len(adapters)}) Extracting exact fp32 deltas from {adir} (w={wi:.4f})...", flush=True)
+        d_map = extract_adapter_deltas_fp32(base_dir, adir, args.device, Glide)
+        print(f"  -> {len(d_map)} modified backbone tensors", flush=True)
+        for k, d_t in d_map.items():
+            if k in comb:
+                comb[k].add_(d_t, alpha=wi)
+            else:
+                comb[k] = d_t.mul(wi)
+        del d_map
 
-    if len(adapters) == 1 and abs(args.wise_alpha - 1.0) < 1e-9:
-        # Fast exact single-adapter path (matches legacy behavior)
-        print(f"[merge] Loading base GLiDE from {base_dir}...", flush=True)
-        glide_obj = Glide.from_pretrained(str(base_dir), device=args.device, dtype=torch.bfloat16, vision=False)
-        print(f"[merge] Loading LoRA adapter from {adapters[0]}...", flush=True)
-        glide_obj.network.backbone = PeftModel.from_pretrained(glide_obj.network.backbone, adapters[0])
-        glide_obj.network.eval()
-        ref_results = [glide_obj.decide(state=s, questions=q) for s, q in test_cases]
-        print("[merge] Merging adapter weights into backbone...", flush=True)
-        merged_backbone = glide_obj.network.backbone.merge_and_unload()
-        glide_obj.network.backbone = merged_backbone
-        state_dict = {
-            LM_PREFIX + k: v.detach().to("cpu", dtype=torch.bfloat16).contiguous()
-            for k, v in merged_backbone.state_dict().items()
-            if not (k.endswith(".inv_freq") or k.endswith(".original_inv_freq"))
-        }
+    if not comb:
+        raise RuntimeError("No modified backbone tensors found — check adapter paths!")
+
+    # 2. Copy all non-weight base files verbatim (skipping base README.md, caches, and weight shards)
+    shutil.copytree(
+        base_dir,
+        out_dir,
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("model*.safetensors", "README.md", ".cache", "__pycache__", "*.pyc"),
+    )
+
+    # 3. Patch only touched tensors in each original safetensors shard, preserving exact layout/dtypes/metadata
+    idx_path = base_dir / "model.safetensors.index.json"
+    if idx_path.exists():
+        weight_map = json.loads(idx_path.read_text(encoding="utf-8"))["weight_map"]
+        shards = sorted(set(weight_map.values()))
     else:
-        # Multi-adapter soup / TIES / WiSE-FT path via exact float32 CPU deltas (works across LoRA/rsLoRA/DoRA/mixed ranks)
-        print(
-            f"[merge] Running {args.merge_method.upper()} merge over {len(adapters)} adapter(s) "
-            f"(weights={weights}, wise_alpha={args.wise_alpha}, ties_density={args.ties_density})",
-            flush=True,
-        )
-        glide_obj = Glide.from_pretrained(str(base_dir), device=args.device, dtype=torch.bfloat16, vision=False)
-        base_sd = {
-            k: v.detach().to("cpu", dtype=torch.bfloat16).contiguous()
-            for k, v in glide_obj.network.backbone.state_dict().items()
-            if not (k.endswith(".inv_freq") or k.endswith(".original_inv_freq"))
-        }
-        del glide_obj
+        shards = [p_sh.name for p_sh in sorted(base_dir.glob("model*.safetensors"))]
+        if not shards:
+            raise FileNotFoundError(f"No model*.safetensors found in {base_dir}")
+
+    gen = torch.Generator(device="cpu").manual_seed(args.seed) if args.rounding == "stochastic" else None
+    applied: set[str] = set()
+    snap_erased_list: list[float] = []
+    snap_rel_err_list: list[float] = []
+    tot_d_sq = 0.0
+    tot_err_sq = 0.0
+    tot_elems = 0
+    tot_erased_elems = 0
+
+    for shard in shards:
+        with safe_open(str(base_dir / shard), framework="pt", device="cpu") as f:
+            meta = f.metadata() or {"format": "pt"}
+            if "format" not in meta:
+                meta["format"] = "pt"
+            out_tensors: dict[str, torch.Tensor] = {}
+            for k in f.keys():
+                t = f.get_tensor(k)
+                bk = k.removeprefix(LM_PREFIX) if k.startswith(LM_PREFIX) else None
+                if bk is not None and bk in comb:
+                    scaled_d = comb[bk] * float(args.wise_alpha)
+                    updated_f32 = t.float() + scaled_d
+                    if t.dtype == torch.bfloat16 and args.rounding == "stochastic":
+                        new_t = sr_bf16(updated_f32, gen=gen).contiguous()
+                    else:
+                        new_t = updated_f32.to(t.dtype).contiguous()
+
+                    # Accumulate exact grid-snap diagnostics
+                    kept_d = new_t.float() - t.float()
+                    tot_d_sq += float((scaled_d ** 2).sum().item())
+                    tot_err_sq += float(((kept_d - scaled_d) ** 2).sum().item())
+                    tot_elems += scaled_d.numel()
+                    tot_erased_elems += int((kept_d == 0).sum().item())
+                    er, re = snap_stats(t, scaled_d, new_t)
+                    snap_erased_list.append(er)
+                    snap_rel_err_list.append(re)
+
+                    out_tensors[k] = new_t
+                    applied.add(bk)
+                else:
+                    out_tensors[k] = t
+
+        save_file(out_tensors, str(out_dir / shard), metadata=meta)
+        print(f"[merge] Wrote {out_dir / shard} ({len(out_tensors)} tensors, metadata={meta})", flush=True)
+
+    assert applied == set(comb), f"Deltas not written to shard(s): {sorted(set(comb) - applied)[:5]}"
+
+    global_erased = tot_erased_elems / max(1, tot_elems)
+    global_rel_err = (tot_err_sq ** 0.5) / max(1e-12, tot_d_sq ** 0.5)
+    mean_tensor_erased = sum(snap_erased_list) / max(1, len(snap_erased_list))
+    mean_tensor_rel_err = sum(snap_rel_err_list) / max(1, len(snap_rel_err_list))
+    print(
+        f"[merge] Patched {len(applied)} tensors in {time.time() - t0:.1f}s | "
+        f"bf16 snap: erased={100.0 * global_erased:.2f}% (tensor_avg={100.0 * mean_tensor_erased:.2f}%), "
+        f"rel_L2_err={100.0 * global_rel_err:.2f}% (tensor_avg={100.0 * mean_tensor_rel_err:.2f}%)",
+        flush=True,
+    )
+
+    # Save merge provenance manifest (useful for model card & reproducibility)
+    manifest = {
+        "base_model_dir": str(base_dir),
+        "adapters": adapters,
+        "weights": norm_weights,
+        "wise_alpha": args.wise_alpha,
+        "rounding": args.rounding,
+        "patched_tensors": len(applied),
+        "snap_erased_frac": round(global_erased, 6),
+        "snap_rel_l2_err": round(global_rel_err, 6),
+    }
+    (out_dir / "merge_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+    del comb
+    if torch.cuda.is_available():
         torch.cuda.empty_cache()
 
-        delta_list: list[dict[str, torch.Tensor]] = []
-        for idx, adir in enumerate(adapters):
-            print(f"[merge] ({idx + 1}/{len(adapters)}) Extracting merged delta from {adir}...", flush=True)
-            g_tmp = Glide.from_pretrained(str(base_dir), device=args.device, dtype=torch.bfloat16, vision=False)
-            g_tmp.network.backbone = PeftModel.from_pretrained(g_tmp.network.backbone, adir)
-            merged_bb = g_tmp.network.backbone.merge_and_unload()
-            d_cur: dict[str, torch.Tensor] = {}
-            for k, v in merged_bb.state_dict().items():
-                if k in base_sd and base_sd[k].is_floating_point():
-                    diff = v.detach().to("cpu", dtype=torch.float32) - base_sd[k].float()
-                    if diff.abs().max().item() > 0.0:
-                        d_cur[k] = diff
-            delta_list.append(d_cur)
-            del g_tmp, merged_bb
+    # 4. Optional full validation verification using train_glide_lora.evaluate() on the reloaded checkpoint
+    if args.verify_val_file:
+        script_dir = str(Path(__file__).resolve().parent)
+        if script_dir not in sys.path:
+            sys.path.insert(0, script_dir)
+        from glide.model import left_pad
+        from glide.prompt import options_for
+        from train_glide_lora import evaluate, load_jsonl
+
+        print(f"[verify] Reloading {out_dir} in bf16 and evaluating on {args.verify_val_file}...", flush=True)
+        t_ev = time.time()
+        g_rel = Glide.from_pretrained(str(out_dir), device=args.device, dtype=torch.bfloat16, vision=False)
+        val_rows = load_jsonl(args.verify_val_file)
+        metrics = evaluate(
+            g_rel.network,
+            val_rows,
+            g_rel.prompter,
+            g_rel.tokenizer,
+            options_for,
+            left_pad,
+            g_rel.pad_id,
+            args.verify_max_len,
+            torch.device(args.device),
+            g_rel.temperature,
+        )
+        t_rep = metrics.get("tasks", {}).get("replay_general", {})
+        print(
+            f"[verify ({time.time() - t_ev:.1f}s)] overall_acc={metrics['overall_acc']} macro_acc={metrics['macro_acc']} "
+            f"ece={metrics['ece']} brier={metrics['brier']} "
+            f"catch={metrics['impact_catch_recall']} skip={metrics['impact_skip_specificity']} "
+            f"replay_kl={t_rep.get('kl')}",
+            flush=True,
+        )
+        if args.verify_out_json:
+            Path(args.verify_out_json).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.verify_out_json).write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
+        del g_rel
+        if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
-        final_bb_sd = _merge_delta_dicts(
-            base_sd=base_sd,
-            delta_list=delta_list,
-            weights=weights,
-            method=args.merge_method,
-            ties_density=args.ties_density,
-            wise_alpha=args.wise_alpha,
-        )
-        state_dict = {LM_PREFIX + k: v for k, v in final_bb_sd.items()}
-
-        # Load into fresh Glide object in-memory to record reference outputs before disk round-trip
-        glide_obj = Glide.from_pretrained(str(base_dir), device=args.device, dtype=torch.bfloat16, vision=False)
-        glide_obj.network.backbone.load_state_dict(final_bb_sd, strict=False)
-        glide_obj.network.eval()
-        ref_results = [glide_obj.decide(state=s, questions=q) for s, q in test_cases]
-        del final_bb_sd, delta_list, base_sd
-
-    shard_name = "model-00001-of-00001.safetensors"
-    print(f"[merge] Saving {len(state_dict)} tensors to {out_dir / shard_name}...", flush=True)
-    save_file(state_dict, str(out_dir / shard_name))
-
-    total_size = sum(t.numel() * t.element_size() for t in state_dict.values())
-    index_obj = {
-        "metadata": {"total_size": total_size},
-        "weight_map": {k: shard_name for k in sorted(state_dict.keys())},
-    }
-    with open(out_dir / "model.safetensors.index.json", "w") as fh:
-        json.dump(index_obj, fh, indent=2)
-
-    # Copy supporting files unchanged (readout.safetensors, decision_config.json, tokenizer, glide/, etc.)
-    copy_files = [
-        "readout.safetensors",
-        "decision_config.json",
-        "config.json",
-        "chat_template.jinja",
-        "tokenizer.json",
-        "tokenizer_config.json",
-        "requirements.txt",
-        "LICENSE",
-        "NOTICE",
-        "README.md",
-    ]
-    for fn in copy_files:
-        src = base_dir / fn
-        if src.exists():
-            shutil.copy2(src, out_dir / fn)
-
-    for subdir in ["glide", "licenses"]:
-        src = base_dir / subdir
-        dst = out_dir / subdir
-        if src.exists():
-            if dst.exists():
-                shutil.rmtree(dst)
-            shutil.copytree(src, dst)
-
-    if args.temperature is not None:
-        dcfg_path = out_dir / "decision_config.json"
-        if dcfg_path.exists():
-            dcfg = json.loads(dcfg_path.read_text(encoding="utf-8"))
-            dcfg["temperature"] = round(float(args.temperature), 4)
-            dcfg_path.write_text(json.dumps(dcfg, indent=1) + "\n", encoding="utf-8")
-            print(f"[merge] Updated decision_config.json temperature -> {dcfg['temperature']}", flush=True)
-            glide_obj.temperature = float(dcfg["temperature"])
-            ref_results = [glide_obj.decide(state=s, questions=q) for s, q in test_cases]
-
-    # Free memory and reload cleanly via stock Glide.from_pretrained(out_dir) to verify drop-in serving
-    del glide_obj, state_dict
-    torch.cuda.empty_cache()
-
-    print(f"[merge] Verifying clean reload via Glide.from_pretrained({out_dir})...", flush=True)
-    reloaded = Glide.from_pretrained(str(out_dir), device=args.device, dtype=torch.bfloat16, vision=False)
-    reloaded_results = [reloaded.decide(state=s, questions=q) for s, q in test_cases]
-
-    max_diff = 0.0
-    for idx, (r_ref, r_rel) in enumerate(zip(ref_results, reloaded_results)):
-        for qk in r_ref["answers"]:
-            p_ref = r_ref["answers"][qk].get("probabilities", {})
-            p_rel = r_rel["answers"][qk].get("probabilities", {})
-            for ok in p_ref:
-                diff = abs(p_ref[ok] - p_rel[ok])
-                max_diff = max(max_diff, diff)
-        print(f"[verify case {idx}] reloaded={r_rel['answers']}", flush=True)
-
-    print(f"[merge] Max probability diff (in-memory vs reloaded safetensors): {max_diff:.6f}", flush=True)
-    assert max_diff < 0.02, f"Reloaded probabilities diverged too much: {max_diff}"
     print(f"[merge] SUCCESS! Drop-in merged GLiDE-2B ready at {out_dir}", flush=True)
 
 

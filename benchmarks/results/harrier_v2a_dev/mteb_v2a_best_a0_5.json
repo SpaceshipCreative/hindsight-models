@@ -1,0 +1,211 @@
+{
+  "model": "/home/ubuntu/models/harrier_v2_sweep/v2a_best_a0_5",
+  "backend": "st",
+  "tei_url": null,
+  "mode": "unprefixed",
+  "query_prompt_default": "",
+  "max_seq_length": 8192,
+  "english_only": false,
+  "nanobeir": 64.9,
+  "nanobeir_detail": {
+    "NanoArguAnaRetrieval": 62.38,
+    "NanoClimateFeverRetrieval": 31.1,
+    "NanoDBPediaRetrieval": 61.18,
+    "NanoFEVERRetrieval": 91.31,
+    "NanoFiQA2018Retrieval": 60.13,
+    "NanoHotpotQARetrieval": 86.62,
+    "NanoMSMARCORetrieval": 66.73,
+    "NanoNFCorpusRetrieval": 34.43,
+    "NanoNQRetrieval": 72.57,
+    "NanoQuoraRetrieval": 94.83,
+    "NanoSCIDOCSRetrieval": 50.81,
+    "NanoSciFactRetrieval": 80.56,
+    "NanoTouche2020Retrieval": 51.45
+  },
+  "scidocs_diag": {
+    "n_queries": 1000,
+    "n_corpus": 25657,
+    "corpus_empty_abstract_pct": 1.34,
+    "ndcg_at_10": 26.04,
+    "unique_docs_in_top10": 7302,
+    "unique_docs_in_top1": 948,
+    "top10_slots_empty_abstract_pct": 2.05,
+    "top5_hubs_share_of_top10_slots_pct": 0.4,
+    "top_hubs": [
+      {
+        "doc_id": "2b329183e93cb8c1c20c911c765d9a94f34b5ed5",
+        "top10_hits": 9,
+        "pct_of_queries": 0.9,
+        "top1_hits": 0,
+        "char_len": 1010,
+        "empty_abstract": false,
+        "preview": "Generative Adversarial Networks We propose a new framework for estimating generative models via an adversarial process, "
+      },
+      {
+        "doc_id": "ad5974c04b316f4f379191e4dbea836fd766f47c",
+        "top10_hits": 9,
+        "pct_of_queries": 0.9,
+        "top1_hits": 3,
+        "char_len": 584,
+        "empty_abstract": false,
+        "preview": "Large Language Models in Machine Translation This paper reports on the benefits of largescale statistical language model"
+      },
+      {
+        "doc_id": "2b00e526490d65f2ec00107fb7bcce0ace5960c7",
+        "top10_hits": 8,
+        "pct_of_queries": 0.8,
+        "top1_hits": 0,
+        "char_len": 1128,
+        "empty_abstract": false,
+        "preview": "The Internet of Things: A survey This paper addresses the Internet of Things. Main enabling factor of this promising par"
+      },
+      {
+        "doc_id": "085fb3acabcbf80ef1bf47daec50d246475b072b",
+        "top10_hits": 7,
+        "pct_of_queries": 0.7,
+        "top1_hits": 0,
+        "char_len": 1516,
+        "empty_abstract": false,
+        "preview": "Infinite-Horizon Policy-Gradient Estimation Gradient-based approaches to direct policy search in reinf orcement learning"
+      },
+      {
+        "doc_id": "3212929ad5121464ac49741dd3462a5d469e668d",
+        "top10_hits": 7,
+        "pct_of_queries": 0.7,
+        "top1_hits": 0,
+        "char_len": 777,
+        "empty_abstract": false,
+        "preview": "Adversarial machine learning In this paper (expanded from an invited talk at AISEC 2010), we discuss an emerging field o"
+      },
+      {
+        "doc_id": "66c54b8ba52a6eae6727354dedaacbab1dd5a8ea",
+        "top10_hits": 7,
+        "pct_of_queries": 0.7,
+        "top1_hits": 2,
+        "char_len": 1140,
+        "empty_abstract": false,
+        "preview": "Open-Domain Neural Dialogue Systems Until recently, the goal of developing opendomain dialogue systems that not only emu"
+      },
+      {
+        "doc_id": "4f298d6d0c8870acdbf94fe473ebf6814681bd1f",
+        "top10_hits": 7,
+        "pct_of_queries": 0.7,
+        "top1_hits": 0,
+        "char_len": 472,
+        "empty_abstract": false,
+        "preview": "Going Deeper into Action Recognition: A Survey We provide a detailed review of the work on human action recognition over"
+      },
+      {
+        "doc_id": "b0f16acfa4efce9c24100ec330b82fb8a28feeec",
+        "top10_hits": 7,
+        "pct_of_queries": 0.7,
+        "top1_hits": 0,
+        "char_len": 1352,
+        "empty_abstract": false,
+        "preview": "Reinforcement Learning in Continuous State and Action Spaces Many traditional reinforcement-learning algorithms have bee"
+      },
+      {
+        "doc_id": "0825788b9b5a18e3dfea5b0af123b5e939a4f564",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 1019,
+        "empty_abstract": false,
+        "preview": "Glove: Global Vectors for Word Representation Recent methods for learning vector space representations of words have suc"
+      },
+      {
+        "doc_id": "02d17701dd346311197c3f1553ae9e0d6376fd43",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 1107,
+        "empty_abstract": false,
+        "preview": "Return of Frustratingly Easy Domain Adaptation Unlike human learning, machine learning often fails to handle changes bet"
+      },
+      {
+        "doc_id": "69a5f151f68f04a5c471c31f8f0209126002b479",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 1481,
+        "empty_abstract": false,
+        "preview": "Recommender Systems Research: A Connection-Centric Survey Recommender systems attempt to reduce information overload and"
+      },
+      {
+        "doc_id": "1f6ba0782862ec12a5ec6d7fb608523d55b0c6ba",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 715,
+        "empty_abstract": false,
+        "preview": "Convolutional Neural Networks for Sentence Classification We report on a series of experiments with convolutional neural"
+      },
+      {
+        "doc_id": "6640f4e4beae786f301928d82a9f8eb037aa6935",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 917,
+        "empty_abstract": false,
+        "preview": "Learning Continuous Control Policies by Stochastic Value Gradients We present a unified framework for learning continuou"
+      },
+      {
+        "doc_id": "1b7690012a25bb33b429dbd72eca7459b9f50653",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 3,
+        "char_len": 1294,
+        "empty_abstract": false,
+        "preview": "PEGASUS: A Policy Search Method for Large MDPs and POMDPs We propose a new approach to the problem of searching a space "
+      },
+      {
+        "doc_id": "9b9bac085208271dfd33fd333dcb76dcde8332b8",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 37,
+        "empty_abstract": true,
+        "preview": "On the Convergence of Adam and Beyond"
+      }
+    ],
+    "cosine_calibration": {
+      "positive_max": {
+        "n": 1000,
+        "mean": 0.6865,
+        "std": 0.0674,
+        "p10": 0.6047,
+        "p50": 0.6921,
+        "p90": 0.7678,
+        "p95": 0.7849,
+        "p99": 0.8167,
+        "frac_ge_030": 1.0,
+        "frac_ge_070": 0.432
+      },
+      "top1_retrieved": {
+        "n": 1000,
+        "mean": 0.7296,
+        "std": 0.0437,
+        "p10": 0.6762,
+        "p50": 0.7294,
+        "p90": 0.7837,
+        "p95": 0.7981,
+        "p99": 0.8289,
+        "frac_ge_030": 1.0,
+        "frac_ge_070": 0.761
+      },
+      "random_corpus": {
+        "n": 10000,
+        "mean": 0.3426,
+        "std": 0.0799,
+        "p10": 0.2468,
+        "p50": 0.3361,
+        "p90": 0.4476,
+        "p95": 0.4835,
+        "p99": 0.5596,
+        "frac_ge_030": 0.6887,
+        "frac_ge_070": 0.0002
+      }
+    },
+    "elapsed_s": 220.9
+  }
+}

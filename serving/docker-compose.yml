@@ -4,12 +4,16 @@ networks:
     driver: bridge
 
 services:
-  glide-decision:
+  # 1. Decision Engine (:8001) — SpaceshipCreative/AMMiE-2B (BF16 / FP8 / NVFP4-QAD)
+  # Custom FastGlide Triton/CUDA inference engine + CUDA Graphs (/v1/systemone)
+  ammie-2b-inference-engine:
     build:
       context: ./glide
       dockerfile: Dockerfile
-    image: hindsight-custom/glide-2b:cu130
-    container_name: custom-glide-decision
+      args:
+        CUDA_ARCH_LIST: ${CUDA_ARCH_LIST:-12.0;12.0+ptx}
+    image: ${ENGINE_IMAGE:-ammie-2b-inference-engine:cu130}
+    container_name: ammie-2b-inference-engine
     restart: unless-stopped
     networks:
       - hindsight-custom-net
@@ -17,10 +21,14 @@ services:
       - "127.0.0.1:8001:8001"
       - "${BIND_HOST:-127.0.0.1}:8001:8001"
     volumes:
-      - ${MODELS_DIR:-/opt/models}/${GLIDE_MODEL_DIR:-fastino/GLiDE-2B-hindsight-v4}:/model:ro
+      - ${MODELS_DIR:-/opt/models}/SpaceshipCreative:/models:ro
     environment:
-      - GLIDE_MODEL=/model
-      - GLIDE_MODEL_NAME=glide-2b
+      # Active quantization: bf16 | fp8 | nvfp4-qad
+      - AMMIE_QUANT=${AMMIE_QUANT:-bf16}
+      - AMMIE_BF16_PATH=${AMMIE_BF16_PATH:-/models/AMMiE-2B}
+      - AMMIE_FP8_PATH=${AMMIE_FP8_PATH:-/models/AMMiE-2B-FP8}
+      - AMMIE_NVFP4_QAD_PATH=${AMMIE_NVFP4_QAD_PATH:-/models/AMMiE-2B-NVFP4-QAD}
+      - GLIDE_MODEL_NAME=${GLIDE_MODEL_NAME:-ammie-2b}
       - GLIDE_MAX_BATCH=16
       - GLIDE_TOKEN_BUDGET=16384
       - GLIDE_FAST_KERNELS=${GLIDE_FAST_KERNELS:-1}
@@ -41,9 +49,11 @@ services:
       retries: 20
       start_period: 60s
 
-  harrier-embed:
+  # 2. Embedding Engine (:8002) — SpaceshipCreative/Spaceship-Embed (MIT)
+  # Stock Hugging Face TEI (prompt-free unprefixed /embed + /v1/embeddings, ~1.8 GiB VRAM)
+  spaceship-embed:
     image: ghcr.io/huggingface/text-embeddings-inference:${TEI_IMAGE_TAG:-120-1.9.4}
-    container_name: custom-harrier-embed
+    container_name: spaceship-embed-tei
     restart: unless-stopped
     networks:
       - hindsight-custom-net
@@ -51,10 +61,12 @@ services:
       - "127.0.0.1:8002:80"
       - "${BIND_HOST:-127.0.0.1}:8002:80"
     volumes:
-      - ${MODELS_DIR:-/opt/models}/${HARRIER_MODEL_DIR:-microsoft/harrier-oss-v1-0.6b-hindsight-v1}:/model:ro
+      - ${MODELS_DIR:-/opt/models}/${SPACESHIP_EMBED_MODEL_DIR:-SpaceshipCreative/Spaceship-Embed}:/model:ro
     command:
       - --model-id
       - /model
+      - --dtype
+      - ${TEI_DTYPE:-float16}
       - --auto-truncate
       - --max-concurrent-requests
       - "512"
@@ -76,7 +88,51 @@ services:
       retries: 20
       start_period: 45s
 
+  # 3. Reranker Engine (:8003) — SpaceshipCreative/Vetti-Rerank-1.5B (Apache 2.0)
+  # Native vllm serve (/v1/rerank, zero custom FastAPI wrapper; default Profile B for Hindsight)
+  vetti-rerank:
+    image: ${VLLM_IMAGE:-vllm/vllm-openai:v0.34.0}
+    container_name: vetti-rerank-1.5b
+    restart: unless-stopped
+    networks:
+      - hindsight-custom-net
+    ports:
+      - "127.0.0.1:8003:8000"
+      - "${BIND_HOST:-127.0.0.1}:8003:8000"
+    volumes:
+      - ${MODELS_DIR:-/opt/models}/${VETTI_RERANK_MODEL_DIR:-SpaceshipCreative/Vetti-Rerank-1.5B}:/model:ro
+    command:
+      - /model
+      - --served-model-name
+      - ${VETTI_RERANK_MODEL_NAME:-vetti-rerank-1.5b}
+      - --dtype
+      - bfloat16
+      - --max-model-len
+      - "${VETTI_MAX_MODEL_LEN:-16384}"
+      - --gpu-memory-utilization
+      - "${VETTI_GPU_MEMORY_UTILIZATION:-0.12}"
+      - --hf-overrides
+      - '{"architectures":["Qwen2ForSequenceClassification"],"classifier_from_token":["0","1"],"method":"from_2_way_softmax"}'
+      - --pooler-config
+      - ${VETTI_POOLER_CONFIG:-{"logit_mean":13.5541,"logit_sigma":1.3264}}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  # Legacy optional fallback: Jina Reranker v3.5 (CC BY-NC 4.0)
+  # Usage: docker compose --profile jina-legacy up -d jina-reranker
   jina-reranker:
+    profiles: ["jina-legacy"]
     build:
       context: ./jina-reranker
       dockerfile: Dockerfile

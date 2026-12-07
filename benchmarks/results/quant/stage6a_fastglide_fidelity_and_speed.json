@@ -1,0 +1,359 @@
+{
+  "bf16_ref": {
+    "model_dir": "/model",
+    "quantization": "bf16",
+    "use_fast_glide": true,
+    "weight_vram_gib": 3.507,
+    "peak_vram_gib": 6.119,
+    "speed": {
+      "B1_T256": {
+        "ms": 12.614,
+        "k_tok_s": 0.02
+      },
+      "B1_T1024": {
+        "ms": 36.965,
+        "k_tok_s": 0.03
+      },
+      "B1_T4096": {
+        "ms": 125.055,
+        "k_tok_s": 0.03
+      },
+      "B8_T1024": {
+        "ms": 233.768,
+        "k_tok_s": 0.04
+      },
+      "B16_T1024": {
+        "ms": 476.085,
+        "k_tok_s": 0.03
+      }
+    },
+    "val_fixed_T1": {
+      "n_labeled": 5472,
+      "overall_acc": 95.468,
+      "macro_acc": 95.952,
+      "brier": 0.09603,
+      "ece": 3.39
+    },
+    "symmetry": {
+      "n_pairs": 2200,
+      "flips": 53,
+      "flip_pct": 2.4091,
+      "upper_95_rule3_pct": null,
+      "elapsed_s": 57.0
+    }
+  },
+  "candidates": {
+    "fp8": {
+      "model_dir": "/work/models/AMMiE-2B-FP8",
+      "quantization": "fp8",
+      "use_fast_glide": true,
+      "weight_vram_gib": 2.436,
+      "peak_vram_gib": 5.016,
+      "speed": {
+        "B1_T256": {
+          "ms": 11.134,
+          "k_tok_s": 0.02
+        },
+        "B1_T1024": {
+          "ms": 25.018,
+          "k_tok_s": 0.04
+        },
+        "B1_T4096": {
+          "ms": 87.116,
+          "k_tok_s": 0.05
+        },
+        "B8_T1024": {
+          "ms": 164.171,
+          "k_tok_s": 0.05
+        },
+        "B16_T1024": {
+          "ms": 340.677,
+          "k_tok_s": 0.05
+        }
+      },
+      "val_fixed_T1": {
+        "n_labeled": 5472,
+        "overall_acc": 95.395,
+        "macro_acc": 95.812,
+        "brier": 0.09666,
+        "ece": 3.542
+      },
+      "symmetry": {
+        "n_pairs": 2200,
+        "flips": 50,
+        "flip_pct": 2.2727,
+        "upper_95_rule3_pct": null,
+        "elapsed_s": 42.3
+      },
+      "fidelity_vs_bf16": {
+        "slices": {
+          "ALL": {
+            "n": 6194,
+            "top1_flip_pct": 1.0978,
+            "mean_kl": 0.001796,
+            "p99_kl": 0.031186,
+            "max_dp": 0.45723
+          },
+          "len:1-4K": {
+            "n": 380,
+            "top1_flip_pct": 3.9474,
+            "mean_kl": 0.001895,
+            "p99_kl": 0.028359,
+            "max_dp": 0.11165
+          },
+          "len:4-8K": {
+            "n": 118,
+            "top1_flip_pct": 2.5424,
+            "mean_kl": 0.002442,
+            "p99_kl": 0.02799,
+            "max_dp": 0.11448
+          },
+          "len:<=1K": {
+            "n": 5696,
+            "top1_flip_pct": 0.8778,
+            "mean_kl": 0.001776,
+            "p99_kl": 0.031197,
+            "max_dp": 0.45723
+          },
+          "qtype:choice": {
+            "n": 4388,
+            "top1_flip_pct": 1.2534,
+            "mean_kl": 0.001991,
+            "p99_kl": 0.033264,
+            "max_dp": 0.45723
+          },
+          "qtype:noul": {
+            "n": 867,
+            "top1_flip_pct": 0.692,
+            "mean_kl": 0.001391,
+            "p99_kl": 0.022077,
+            "max_dp": 0.39195
+          },
+          "qtype:score": {
+            "n": 939,
+            "top1_flip_pct": 0.7455,
+            "mean_kl": 0.001259,
+            "p99_kl": 0.020157,
+            "max_dp": 0.24848
+          }
+        },
+        "mcnemar": {
+          "improved_b": 13,
+          "regressed_c": 17,
+          "net_delta": -4,
+          "exact_p": 0.584665
+        }
+      },
+      "weight_vram_saved_gib": 1.071,
+      "peak_vram_saved_gib": 1.103
+    },
+    "nvfp4": {
+      "model_dir": "/work/models/AMMiE-2B-NVFP4",
+      "quantization": "nvfp4",
+      "use_fast_glide": true,
+      "weight_vram_gib": 2.171,
+      "peak_vram_gib": 4.824,
+      "speed": {
+        "B1_T256": {
+          "ms": 8.289,
+          "k_tok_s": 0.03
+        },
+        "B1_T1024": {
+          "ms": 20.606,
+          "k_tok_s": 0.05
+        },
+        "B1_T4096": {
+          "ms": 72.794,
+          "k_tok_s": 0.06
+        },
+        "B8_T1024": {
+          "ms": 145.242,
+          "k_tok_s": 0.06
+        },
+        "B16_T1024": {
+          "ms": 300.879,
+          "k_tok_s": 0.05
+        }
+      },
+      "val_fixed_T1": {
+        "n_labeled": 5472,
+        "overall_acc": 95.048,
+        "macro_acc": 95.394,
+        "brier": 0.10014,
+        "ece": 3.919
+      },
+      "symmetry": {
+        "n_pairs": 2200,
+        "flips": 76,
+        "flip_pct": 3.4545,
+        "upper_95_rule3_pct": null,
+        "elapsed_s": 39.0
+      },
+      "fidelity_vs_bf16": {
+        "slices": {
+          "ALL": {
+            "n": 6194,
+            "top1_flip_pct": 3.1482,
+            "mean_kl": 0.014992,
+            "p99_kl": 0.283322,
+            "max_dp": 0.81114
+          },
+          "len:1-4K": {
+            "n": 380,
+            "top1_flip_pct": 9.4737,
+            "mean_kl": 0.023138,
+            "p99_kl": 0.287607,
+            "max_dp": 0.6818
+          },
+          "len:4-8K": {
+            "n": 118,
+            "top1_flip_pct": 6.7797,
+            "mean_kl": 0.018042,
+            "p99_kl": 0.212057,
+            "max_dp": 0.23075
+          },
+          "len:<=1K": {
+            "n": 5696,
+            "top1_flip_pct": 2.651,
+            "mean_kl": 0.014386,
+            "p99_kl": 0.283167,
+            "max_dp": 0.81114
+          },
+          "qtype:choice": {
+            "n": 4388,
+            "top1_flip_pct": 3.5324,
+            "mean_kl": 0.015725,
+            "p99_kl": 0.28336,
+            "max_dp": 0.81114
+          },
+          "qtype:noul": {
+            "n": 867,
+            "top1_flip_pct": 2.0761,
+            "mean_kl": 0.013577,
+            "p99_kl": 0.35822,
+            "max_dp": 0.70093
+          },
+          "qtype:score": {
+            "n": 939,
+            "top1_flip_pct": 2.3429,
+            "mean_kl": 0.012873,
+            "p99_kl": 0.208792,
+            "max_dp": 0.62726
+          }
+        },
+        "mcnemar": {
+          "improved_b": 35,
+          "regressed_c": 58,
+          "net_delta": -23,
+          "exact_p": 0.022019
+        }
+      },
+      "weight_vram_saved_gib": 1.336,
+      "peak_vram_saved_gib": 1.295
+    },
+    "nvfp4_qad": {
+      "model_dir": "/work/models/AMMiE-2B-NVFP4-QAD",
+      "quantization": "nvfp4",
+      "use_fast_glide": true,
+      "weight_vram_gib": 2.296,
+      "peak_vram_gib": 4.9,
+      "speed": {
+        "B1_T256": {
+          "ms": 8.037,
+          "k_tok_s": 0.03
+        },
+        "B1_T1024": {
+          "ms": 20.677,
+          "k_tok_s": 0.05
+        },
+        "B1_T4096": {
+          "ms": 72.611,
+          "k_tok_s": 0.06
+        },
+        "B8_T1024": {
+          "ms": 143.103,
+          "k_tok_s": 0.06
+        },
+        "B16_T1024": {
+          "ms": 300.662,
+          "k_tok_s": 0.05
+        }
+      },
+      "val_fixed_T1": {
+        "n_labeled": 5472,
+        "overall_acc": 95.212,
+        "macro_acc": 95.713,
+        "brier": 0.09908,
+        "ece": 3.282
+      },
+      "symmetry": {
+        "n_pairs": 2200,
+        "flips": 77,
+        "flip_pct": 3.5,
+        "upper_95_rule3_pct": null,
+        "elapsed_s": 39.1
+      },
+      "fidelity_vs_bf16": {
+        "slices": {
+          "ALL": {
+            "n": 6194,
+            "top1_flip_pct": 2.9222,
+            "mean_kl": 0.015075,
+            "p99_kl": 0.307511,
+            "max_dp": 0.81754
+          },
+          "len:1-4K": {
+            "n": 380,
+            "top1_flip_pct": 6.8421,
+            "mean_kl": 0.017573,
+            "p99_kl": 0.18029,
+            "max_dp": 0.41023
+          },
+          "len:4-8K": {
+            "n": 118,
+            "top1_flip_pct": 7.6271,
+            "mean_kl": 0.021727,
+            "p99_kl": 0.251343,
+            "max_dp": 0.27248
+          },
+          "len:<=1K": {
+            "n": 5696,
+            "top1_flip_pct": 2.5632,
+            "mean_kl": 0.01477,
+            "p99_kl": 0.311003,
+            "max_dp": 0.81754
+          },
+          "qtype:choice": {
+            "n": 4388,
+            "top1_flip_pct": 3.35,
+            "mean_kl": 0.01582,
+            "p99_kl": 0.31053,
+            "max_dp": 0.81754
+          },
+          "qtype:noul": {
+            "n": 867,
+            "top1_flip_pct": 1.8454,
+            "mean_kl": 0.015089,
+            "p99_kl": 0.360244,
+            "max_dp": 0.74731
+          },
+          "qtype:score": {
+            "n": 939,
+            "top1_flip_pct": 1.9169,
+            "mean_kl": 0.011578,
+            "p99_kl": 0.23658,
+            "max_dp": 0.58226
+          }
+        },
+        "mcnemar": {
+          "improved_b": 35,
+          "regressed_c": 49,
+          "net_delta": -14,
+          "exact_p": 0.155656
+        }
+      },
+      "weight_vram_saved_gib": 1.211,
+      "peak_vram_saved_gib": 1.219
+    }
+  }
+}

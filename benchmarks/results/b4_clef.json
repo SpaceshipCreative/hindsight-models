@@ -1,0 +1,41 @@
+{
+  "model": "clef",
+  "ops_pass": 5,
+  "ops_total": 5,
+  "ops_details": {
+    "ops1_rename": {
+      "pass": true,
+      "detail": "choice=yes p_no=0.0069"
+    },
+    "ops2_indirect_dep": {
+      "pass": true,
+      "detail": "choice=yes p_no=0.0102"
+    },
+    "ops3_unrelated": {
+      "pass": true,
+      "detail": "choice=no p_no=0.9712"
+    },
+    "ops4_partial_suff": {
+      "pass": true,
+      "detail": "score=0.923 exp=0.923"
+    },
+    "ops5_contradict_triage": {
+      "pass": true,
+      "detail": "choice=changes conf=0.950"
+    }
+  },
+  "filler_noul": {
+    "voila": 0.0291,
+    "Please continue": 0.0291,
+    "Thanks!": 0.0122,
+    "Sounds good, let me know.": 0.0162
+  },
+  "longmemeval_pointwise_r1": 75.0,
+  "longmemeval_pointwise_r5": 100.0,
+  "longmemeval_pointwise_r10": 100.0,
+  "pos_noul_median": 0.7098,
+  "pos_noul_mean": 0.5978,
+  "neg_noul_median": 0.0207,
+  "neg_noul_mean": 0.030799,
+  "neg_noul_min": 0.0093
+}

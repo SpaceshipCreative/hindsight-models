@@ -12,7 +12,7 @@ import uuid
 import httpx
 from fastapi import FastAPI, Request, Response
 
-UPSTREAM = os.environ.get("UPSTREAM", "http://glide-decision:8001")
+UPSTREAM = os.environ.get("UPSTREAM", "http://ammie-2b-inference-engine:8001")
 LOG_PATH = os.environ.get("LOG_PATH", "/logs/decisions.jsonl")
 app = FastAPI()
 _client = httpx.AsyncClient(timeout=120.0)

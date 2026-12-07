@@ -9,6 +9,7 @@ from .norms import patch_norms
 from .gdn_conv import patch_gdn_conv
 from .full_attn import patch_full_attn
 from .fused_proj import patch_fused_projections
+from .quant_epilogue import patch_quant_epilogues
 from .varlen import patch_varlen
 from .cudagraphs import patch_cuda_graphs
 
@@ -22,6 +23,7 @@ class FastGlideConfig:
     fuse_full_attn: bool = True
     fuse_projections: bool = True
     fuse_swiglu_gemm: bool = True
+    fuse_quant_epilogues: bool = True
     enable_varlen: bool = True
     enable_cuda_graphs: bool = True
     enable_varlen_cuda_graphs: bool = True
@@ -78,7 +80,7 @@ def for_arch(arch: str) -> FastGlideConfig:
 def auto_config(device: torch.device | str | None = None) -> FastGlideConfig:
     if torch.cuda.is_available():
         major, _ = torch.cuda.get_device_capability(device)
-        if major >= 12:
+        if major >= 10:
             return for_arch("blackwell")
     return for_arch("ampere")
 
@@ -119,6 +121,8 @@ def apply_fast_glide(target: Any, config: FastGlideConfig | None = None) -> dict
             arch=cfg.arch,
             fuse_swiglu_gemm=cfg.fuse_swiglu_gemm,
         )
+    if cfg.fuse_quant_epilogues:
+        report["quant_epilogues"] = patch_quant_epilogues(backbone)
     if cfg.enable_varlen:
         report["varlen"] = patch_varlen(target)
     if cfg.enable_cuda_graphs:

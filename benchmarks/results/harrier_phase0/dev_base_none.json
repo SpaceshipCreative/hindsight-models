@@ -1,0 +1,211 @@
+{
+  "model": "/home/ubuntu/models/microsoft/harrier-oss-v1-0.6b",
+  "backend": "st",
+  "tei_url": null,
+  "mode": "unprefixed",
+  "query_prompt_default": "",
+  "max_seq_length": 8192,
+  "english_only": false,
+  "nanobeir": 56.7,
+  "nanobeir_detail": {
+    "NanoArguAnaRetrieval": 64.45,
+    "NanoClimateFeverRetrieval": 27.5,
+    "NanoDBPediaRetrieval": 48.39,
+    "NanoFEVERRetrieval": 82.18,
+    "NanoFiQA2018Retrieval": 54.46,
+    "NanoHotpotQARetrieval": 64.92,
+    "NanoMSMARCORetrieval": 58.72,
+    "NanoNFCorpusRetrieval": 28.87,
+    "NanoNQRetrieval": 54.08,
+    "NanoQuoraRetrieval": 93.67,
+    "NanoSCIDOCSRetrieval": 47.75,
+    "NanoSciFactRetrieval": 79.25,
+    "NanoTouche2020Retrieval": 32.73
+  },
+  "scidocs_diag": {
+    "n_queries": 1000,
+    "n_corpus": 25657,
+    "corpus_empty_abstract_pct": 1.34,
+    "ndcg_at_10": 7.9,
+    "unique_docs_in_top10": 1397,
+    "unique_docs_in_top1": 349,
+    "top10_slots_empty_abstract_pct": 78.08,
+    "top5_hubs_share_of_top10_slots_pct": 6.53,
+    "top_hubs": [
+      {
+        "doc_id": "1a090df137014acab572aa5dc23449b270db64b4",
+        "top10_hits": 167,
+        "pct_of_queries": 16.7,
+        "top1_hits": 7,
+        "char_len": 45,
+        "empty_abstract": true,
+        "preview": "LIBSVM: a library for support vector machines"
+      },
+      {
+        "doc_id": "3bc9f8eb5ba303816fd5f642f2e7408f0752d3c4",
+        "top10_hits": 136,
+        "pct_of_queries": 13.6,
+        "top1_hits": 20,
+        "char_len": 39,
+        "empty_abstract": true,
+        "preview": "WORDNET: A Lexical Database For English"
+      },
+      {
+        "doc_id": "9b9bac085208271dfd33fd333dcb76dcde8332b8",
+        "top10_hits": 120,
+        "pct_of_queries": 12.0,
+        "top1_hits": 18,
+        "char_len": 37,
+        "empty_abstract": true,
+        "preview": "On the Convergence of Adam and Beyond"
+      },
+      {
+        "doc_id": "981fef7155742608b8b6673f4a9566158b76cd67",
+        "top10_hits": 116,
+        "pct_of_queries": 11.6,
+        "top1_hits": 5,
+        "char_len": 49,
+        "empty_abstract": true,
+        "preview": "ImageNet Large Scale Visual Recognition Challenge"
+      },
+      {
+        "doc_id": "cbcd9f32b526397f88d18163875d04255e72137f",
+        "top10_hits": 114,
+        "pct_of_queries": 11.4,
+        "top1_hits": 5,
+        "char_len": 55,
+        "empty_abstract": true,
+        "preview": "Gradient-based learning applied to document recognition"
+      },
+      {
+        "doc_id": "54dd77bd7b904a6a69609c9f3af11b42f654ab5d",
+        "top10_hits": 106,
+        "pct_of_queries": 10.6,
+        "top1_hits": 5,
+        "char_len": 51,
+        "empty_abstract": true,
+        "preview": "ImageNet: A large-scale hierarchical image database"
+      },
+      {
+        "doc_id": "6abac64862f7d207cac58c6a93f75dc80d74e575",
+        "top10_hits": 92,
+        "pct_of_queries": 9.2,
+        "top1_hits": 4,
+        "char_len": 74,
+        "empty_abstract": true,
+        "preview": "A mathematical theory of communication: Meaning, information, and topology"
+      },
+      {
+        "doc_id": "563e821bb5ea825efb56b77484f5287f08cf3753",
+        "top10_hits": 90,
+        "pct_of_queries": 9.0,
+        "top1_hits": 13,
+        "char_len": 58,
+        "empty_abstract": true,
+        "preview": "Convolutional networks for images, speech, and time series"
+      },
+      {
+        "doc_id": "2e5f2b57f4c476dd69dc22ccdf547e48f40a994c",
+        "top10_hits": 88,
+        "pct_of_queries": 8.8,
+        "top1_hits": 5,
+        "char_len": 83,
+        "empty_abstract": true,
+        "preview": "Gradient Flow in Recurrent Nets : the Difficulty of Learning Long-Term Dependencies"
+      },
+      {
+        "doc_id": "476e152a5e9999cc252bbde95fb9dce8e73236c2",
+        "top10_hits": 84,
+        "pct_of_queries": 8.4,
+        "top1_hits": 3,
+        "char_len": 97,
+        "empty_abstract": false,
+        "preview": "How to Normalize Co-Occurrence Data ? An Analysis of Some Well-Known Similarity Measures Nees AND"
+      },
+      {
+        "doc_id": "807c1f19047f96083e13614f7ce20f2ac98c239a",
+        "top10_hits": 81,
+        "pct_of_queries": 8.1,
+        "top1_hits": 8,
+        "char_len": 35,
+        "empty_abstract": true,
+        "preview": "C4.5: Programs for Machine Learning"
+      },
+      {
+        "doc_id": "2c521847f2c6801d8219a1a2e9f4e196798dd07d",
+        "top10_hits": 78,
+        "pct_of_queries": 7.8,
+        "top1_hits": 12,
+        "char_len": 95,
+        "empty_abstract": true,
+        "preview": "An Efficient Algorithm for Media-based Surveillance System (EAMSuS) in IoT Smart City Framework"
+      },
+      {
+        "doc_id": "3621bc359003e36707733650cccadf4333683293",
+        "top10_hits": 77,
+        "pct_of_queries": 7.7,
+        "top1_hits": 12,
+        "char_len": 36,
+        "empty_abstract": true,
+        "preview": "Neural Probabilistic Language Models"
+      },
+      {
+        "doc_id": "8d58fe45f099da0ca72dca7829a1cd0c21e7b46c",
+        "top10_hits": 75,
+        "pct_of_queries": 7.5,
+        "top1_hits": 6,
+        "char_len": 63,
+        "empty_abstract": false,
+        "preview": "Chapter 1 Feature Engineering for Twitter-based Applications 1."
+      },
+      {
+        "doc_id": "9201bf6f8222c2335913002e13fbac640fc0f4ec",
+        "top10_hits": 75,
+        "pct_of_queries": 7.5,
+        "top1_hits": 11,
+        "char_len": 54,
+        "empty_abstract": true,
+        "preview": "Fully convolutional networks for semantic segmentation"
+      }
+    ],
+    "cosine_calibration": {
+      "positive_max": {
+        "n": 1000,
+        "mean": 0.647,
+        "std": 0.0585,
+        "p10": 0.5784,
+        "p50": 0.645,
+        "p90": 0.7179,
+        "p95": 0.7396,
+        "p99": 0.8069,
+        "frac_ge_030": 1.0,
+        "frac_ge_070": 0.162
+      },
+      "top1_retrieved": {
+        "n": 1000,
+        "mean": 0.7361,
+        "std": 0.0338,
+        "p10": 0.6953,
+        "p50": 0.7336,
+        "p90": 0.7785,
+        "p95": 0.7945,
+        "p99": 0.8294,
+        "frac_ge_030": 1.0,
+        "frac_ge_070": 0.874
+      },
+      "random_corpus": {
+        "n": 10000,
+        "mean": 0.4058,
+        "std": 0.0608,
+        "p10": 0.3317,
+        "p50": 0.4024,
+        "p90": 0.4826,
+        "p95": 0.5108,
+        "p99": 0.5746,
+        "frac_ge_030": 0.9713,
+        "frac_ge_070": 0.0001
+      }
+    },
+    "elapsed_s": 222.3
+  }
+}

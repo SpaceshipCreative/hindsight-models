@@ -1,0 +1,84 @@
+{
+  "backend": "cohere_http",
+  "backend_name": "http:jinaai/jina-reranker-v3.5",
+  "model": "jinaai/jina-reranker-v3.5",
+  "adapter_dir": null,
+  "wise_alpha": null,
+  "platt_mean": null,
+  "platt_sigma": null,
+  "unshaped": {},
+  "shaped": {
+    "hindsight_eval": {
+      "suite": "hindsight_eval",
+      "task": "public_hindsight_eval_benchmark_rrf_top50",
+      "classification": "shaped",
+      "queries": 182,
+      "pool_recall_ceiling": 99.22,
+      "rerankable_headroom_r10": 1.92,
+      "ndcg_at_10": 84.29,
+      "mrr_at_10": 82.63,
+      "recall_at_1": 43.18,
+      "recall_at_5": 90.71,
+      "recall_at_10": 97.3,
+      "recall_at_10_any": 99.45,
+      "short_doc_ndcg10": 84.29,
+      "long_doc_ndcg10": null,
+      "score_distribution": {
+        "positives": {
+          "n": 351,
+          "mean": 0.3516,
+          "p10": 0.1543,
+          "p50": 0.3493,
+          "p90": 0.5579
+        },
+        "negatives": {
+          "n": 8749,
+          "mean": 0.0259,
+          "p10": 0.0,
+          "p50": 0.0,
+          "p90": 0.1001
+        }
+      },
+      "latency_ms": {
+        "p50": 81.6,
+        "p95": 99.5
+      },
+      "elapsed_s": 14.5,
+      "by_category": {
+        "causal": {
+          "queries": 31,
+          "pool_recall_ceiling": 100.0,
+          "ndcg_at_10": 86.75,
+          "recall_at_10": 98.39
+        },
+        "current_state": {
+          "queries": 48,
+          "pool_recall_ceiling": 99.31,
+          "ndcg_at_10": 85.61,
+          "recall_at_10": 97.92
+        },
+        "entity_exact": {
+          "queries": 31,
+          "pool_recall_ceiling": 98.92,
+          "ndcg_at_10": 86.1,
+          "recall_at_10": 97.85
+        },
+        "observation": {
+          "queries": 42,
+          "pool_recall_ceiling": 98.21,
+          "ndcg_at_10": 81.42,
+          "recall_at_10": 97.02
+        },
+        "temporal": {
+          "queries": 30,
+          "pool_recall_ceiling": 100.0,
+          "ndcg_at_10": 81.79,
+          "recall_at_10": 95.0
+        }
+      }
+    }
+  },
+  "hs_rerank_1_card_check": {},
+  "http_oom_fallback_queries": 0,
+  "per_query_file": "/workspace/results/final_jina_v35_hindsight_unboosted_per_query.jsonl"
+}

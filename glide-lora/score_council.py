@@ -1,33 +1,32 @@
 """Option-B (Apache 2.0 / MIT) System-1 Council of Teachers scoring & consensus aggregation.
 
 Scores clean-room Hindsight / Honcho / General-DI JSONL datasets against multiple non-GLiDE
-27B-31B System-1 decision models speaking `/v1/systemone`, then pools calibrated probabilities
+27B-31B System-1 decision models speaking `/v1/systemone`, fits per-teacher calibration
+temperatures and pooling weights on public-gold rows, and pools calibrated probabilities
 into soft-KL + JSD uncertainty-weighted targets directly consumable by `train_glide_lora.py`.
 
-Default Option-B Council (100% Apache 2.0 / MIT — clean for public HuggingFace releases):
-  1. `bison1` : baselabs/bison-1 (31B Gemma 4, 128K, weight 0.40) — OpenRouter/Baseten API or local vLLM
-  2. `karpo`  : MachinePulseAI/karpo-decision-31B (31B Gemma 4, 32K, weight 0.30) — local Blackwell server
-  3. `pplx`   : perplexity-ai/pplx-decider-v1.3 (27B Qwen3.8, 262K, weight 0.30) — OpenRouter/Perplexity API or local vLLM
+Active Option-B Council (100% Apache 2.0 / MIT end-to-end — clean for public HuggingFace releases):
+  1. `bison1`   : baseten/bison-1 (Gemma 4 31B Apache-2.0 base + MIT weights, default weight 0.45)
+  2. `pplx`     : perplexity/pplx-decider-v1.2 (Qwen Apache-2.0 base + Apache-2.0 weights, default weight 0.30)
+  3. `mammoth1` : baseten/mammoth-1 (Qwen 3.5 27B Apache-2.0 base + MIT weights, default weight 0.25)
 
 Examples:
-  # 1. Score with Bison-1 via OpenRouter (with reversed choice order for AA-Symmetry)
-  python score_council.py score --preset bison1 --input data_v5/raw.jsonl \\
-      --output data_v5/scores_bison1.jsonl --permute-mode reverse --api-key-env OPENROUTER_API_KEY
+  # 1. Score with each Option-B teacher via OpenRouter using --permute-mode both (canonical + reverse averaged)
+  python score_council.py score --preset bison1   --permute-mode both --input data_v5/raw.jsonl \\
+      --output data_v5/scores_bison1.jsonl   --api-key-file ~/.openrouter_api_key
+  python score_council.py score --preset pplx     --permute-mode both --input data_v5/raw.jsonl \\
+      --output data_v5/scores_pplx.jsonl     --api-key-file ~/.openrouter_api_key
+  python score_council.py score --preset mammoth1 --permute-mode both --input data_v5/raw.jsonl \\
+      --output data_v5/scores_mammoth1.jsonl --api-key-file ~/.openrouter_api_key
 
-  # 2. Score with Karpo-31B locally on Blackwell (canonical choice order)
-  python score_council.py score --preset karpo --input data_v5/raw.jsonl \\
-      --output data_v5/scores_karpo.jsonl --base-url http://127.0.0.1:8001/v1/systemone
-
-  # 3. Score with Perplexity Decider v1.3 via OpenRouter (cyclic choice order)
-  python score_council.py score --preset pplx --input data_v5/raw.jsonl \\
-      --output data_v5/scores_pplx.jsonl --permute-mode cyclic --api-key-env OPENROUTER_API_KEY
-
-  # 4. Aggregate council probabilities + JSD uncertainty scores -> train-ready JSONL
+  # 2. Calibrate teachers on public-gold rows, aggregate soft targets + JSD -> train-ready JSONL
   python score_council.py aggregate \\
-      --raw data_v5/raw.jsonl \\
-      --scores bison1=data_v5/scores_bison1.jsonl karpo=data_v5/scores_karpo.jsonl pplx=data_v5/scores_pplx.jsonl \\
-      --weights bison1=0.40 karpo=0.30 pplx=0.30 \\
-      --output data_v5/council_train.jsonl \\
+      --raw data_v5/council_queue.jsonl \\
+      --calibration-raw data_v5/v5_public_council_raw.jsonl \\
+      --calibrate-teachers --calibrate-weights \\
+      --scores bison1=data_v5/scores_all_bison1.jsonl pplx=data_v5/scores_all_pplx.jsonl mammoth1=data_v5/scores_all_mammoth1.jsonl \\
+      --max-jsd 0.30 --min-gold-prob 0.20 --hard-majority-weight 1.25 \\
+      --output data_v5/council_scored.jsonl \\
       --quarantine data_v5/council_quarantine.jsonl
 """
 from __future__ import annotations
@@ -39,6 +38,7 @@ import hashlib
 import json
 import math
 import os
+import random
 import sys
 import time
 from pathlib import Path
@@ -48,20 +48,26 @@ import httpx
 
 OPTION_B_PRESETS: dict[str, dict[str, Any]] = {
     "bison1": {
-        "model": "baselabs/bison-1",
+        "model": "baseten/bison-1",
         "base_url": "https://openrouter.ai/api/v1/systemone",
-        "default_weight": 0.40,
+        "default_weight": 0.45,
         "license": "Apache-2.0 + MIT",
+    },
+    "pplx": {
+        "model": "perplexity/pplx-decider-v1.2",
+        "base_url": "https://openrouter.ai/api/v1/systemone",
+        "default_weight": 0.30,
+        "license": "Apache-2.0",
+    },
+    "mammoth1": {
+        "model": "baseten/mammoth-1",
+        "base_url": "https://openrouter.ai/api/v1/systemone",
+        "default_weight": 0.25,
+        "license": "MIT",
     },
     "karpo": {
         "model": "MachinePulseAI/karpo-decision-31B",
         "base_url": "http://127.0.0.1:8001/v1/systemone",
-        "default_weight": 0.30,
-        "license": "Apache-2.0",
-    },
-    "pplx": {
-        "model": "perplexity-ai/pplx-decider-v1.3",
-        "base_url": "https://openrouter.ai/api/v1/systemone",
         "default_weight": 0.30,
         "license": "Apache-2.0",
     },
@@ -129,26 +135,27 @@ def extract_probs(ans: dict[str, Any], question: dict[str, Any]) -> list[float]:
 
     if qtype == "noul":
         if isinstance(raw_probs, dict):
-            p_true = raw_probs.get("true", raw_probs.get("yes", raw_probs.get(True)))
-            p_false = raw_probs.get("false", raw_probs.get("no", raw_probs.get(False)))
+            norm = {str(k).strip().lower(): v for k, v in raw_probs.items()}
+            p_true = norm.get("true", norm.get("yes"))
+            p_false = norm.get("false", norm.get("no"))
             if p_true is not None and p_false is not None:
                 vec = [float(p_true), float(p_false)]
             elif p_true is not None:
                 pt = max(0.0, min(1.0, float(p_true)))
                 vec = [pt, 1.0 - pt]
+            elif p_false is not None:
+                pf = max(0.0, min(1.0, float(p_false)))
+                vec = [1.0 - pf, pf]
             else:
-                vals = list(raw_probs.values())
-                vec = [float(vals[0]), float(vals[1])]
-        elif isinstance(raw_probs, list) and len(raw_probs) >= 2:
+                raise ValueError(f"Unrecognized noul probability keys in: {raw_probs}")
+        elif isinstance(raw_probs, list) and len(raw_probs) == 2:
             vec = [float(raw_probs[0]), float(raw_probs[1])]
-        elif "probability" in ans:
-            pt = max(0.0, min(1.0, float(ans["probability"])))
-            vec = [pt, 1.0 - pt]
         elif "noul" in ans and isinstance(ans["noul"], (int, float)):
+            # Verified live across OpenRouter systemone teachers: `noul` == P(true)
             pt = max(0.0, min(1.0, float(ans["noul"])))
             vec = [pt, 1.0 - pt]
         else:
-            raise ValueError(f"Cannot parse noul probabilities from: {ans}")
+            raise ValueError(f"Cannot parse noul probabilities strictly from: {ans}")
     elif qtype == "score":
         if isinstance(raw_probs, list) and len(raw_probs) == n:
             vec = [float(x) for x in raw_probs]
@@ -205,6 +212,76 @@ def compute_jsd(prob_vecs: list[list[float]], weights: list[float]) -> float:
     return max(0.0, jsd)
 
 
+def apply_temperature(probs: list[float], temperature: float) -> list[float]:
+    """Apply scalar temperature scaling to a probability vector (p^(1/T), renormalized)."""
+    if abs(temperature - 1.0) < 1e-9:
+        return list(probs)
+    inv_t = 1.0 / max(1e-6, float(temperature))
+    scaled = [max(1e-8, float(p)) ** inv_t for p in probs]
+    s = sum(scaled)
+    return [x / s for x in scaled]
+
+
+def fit_teacher_temperature(pairs: list[tuple[list[float], int]]) -> tuple[float, float, float]:
+    """Fit scalar temperature T in [e^-2, e^2] minimizing NLL on gold-labeled rows.
+
+    Returns (best_T, raw_mean_nll, calibrated_mean_nll).
+    """
+    if not pairs:
+        return 1.0, 0.0, 0.0
+
+    def mean_nll(t: float) -> float:
+        tot = 0.0
+        for pv, g in pairs:
+            sp = apply_temperature(pv, t)
+            tot -= math.log(max(1e-8, sp[g]))
+        return tot / len(pairs)
+
+    raw_nll = mean_nll(1.0)
+    grid = [math.exp(i / 20.0) for i in range(-40, 41)]
+    best_t = min(grid, key=mean_nll)
+    return best_t, raw_nll, mean_nll(best_t)
+
+
+def fit_pooling_weights(
+    names: list[str],
+    cal_items: list[tuple[dict[str, list[float]], int]],
+    min_weight: float = 0.05,
+) -> tuple[dict[str, float], float]:
+    """Fit convex pooling weights (0.05-step simplex grid) minimizing pooled NLL."""
+    m = len(names)
+    if not cal_items or m < 2:
+        return {n: 1.0 / max(1, m) for n in names}, 0.0
+
+    candidates: list[tuple[float, ...]] = []
+    if m == 2:
+        for i in range(1, 20):
+            w0 = round(i * 0.05, 2)
+            w1 = round(1.0 - w0, 2)
+            if w0 >= min_weight and w1 >= min_weight:
+                candidates.append((w0, w1))
+    elif m == 3:
+        for i in range(1, 19):
+            w0 = round(i * 0.05, 2)
+            for j in range(1, 20 - i):
+                w1 = round(j * 0.05, 2)
+                w2 = round(1.0 - w0 - w1, 2)
+                if w0 >= min_weight and w1 >= min_weight and w2 >= min_weight - 1e-9:
+                    candidates.append((w0, w1, max(0.0, w2)))
+    else:
+        return {n: 1.0 / m for n in names}, 0.0
+
+    def eval_w(ws: tuple[float, ...]) -> float:
+        tot = 0.0
+        for p_map, g in cal_items:
+            p_gold = sum(ws[k] * p_map[names[k]][g] for k in range(m))
+            tot -= math.log(max(1e-8, p_gold))
+        return tot / len(cal_items)
+
+    best_w = min(candidates, key=eval_w)
+    return {names[k]: best_w[k] for k in range(m)}, eval_w(best_w)
+
+
 async def post_systemone(
     client: httpx.AsyncClient,
     url: str,
@@ -212,7 +289,7 @@ async def post_systemone(
     state: Any,
     question: dict[str, Any],
     headers: dict[str, str],
-    max_retries: int = 4,
+    max_retries: int = 6,
 ) -> dict[str, Any]:
     payload = {"model": model, "state": state, "questions": {"q": question}}
     delay = 1.0
@@ -220,8 +297,11 @@ async def post_systemone(
         try:
             resp = await client.post(url, json=payload, headers=headers)
             if resp.status_code in (429, 500, 502, 503, 504) and attempt + 1 < max_retries:
-                await asyncio.sleep(delay)
-                delay = min(16.0, delay * 2.0)
+                retry_after = resp.headers.get("Retry-After")
+                wait_s = float(retry_after) if (retry_after and retry_after.replace(".", "", 1).isdigit()) else delay
+                wait_s = min(30.0, max(0.5, wait_s)) + random.uniform(0.0, 0.5)
+                await asyncio.sleep(wait_s)
+                delay = min(24.0, delay * 2.0)
                 continue
             resp.raise_for_status()
             data = resp.json()
@@ -230,8 +310,8 @@ async def post_systemone(
         except (httpx.HTTPError, KeyError, ValueError) as exc:
             if attempt + 1 >= max_retries:
                 raise RuntimeError(f"Request failed after {max_retries} attempts: {exc}") from exc
-            await asyncio.sleep(delay)
-            delay = min(16.0, delay * 2.0)
+            await asyncio.sleep(delay + random.uniform(0.0, 0.5))
+            delay = min(24.0, delay * 2.0)
     raise RuntimeError("Unreachable")
 
 
@@ -243,11 +323,18 @@ async def run_score(args: argparse.Namespace) -> None:
         raise SystemExit("Must specify either --preset (bison1|karpo|pplx) or both --model and --base-url")
 
     headers: dict[str, str] = {"Content-Type": "application/json"}
-    if args.api_key_env:
-        key = os.environ.get(args.api_key_env, "").strip()
-        if not key:
+    api_key = ""
+    if args.api_key_file:
+        kp = Path(args.api_key_file).expanduser()
+        if not kp.exists():
+            raise SystemExit(f"API key file not found: {kp}")
+        api_key = kp.read_text(encoding="utf-8").strip()
+    elif args.api_key_env:
+        api_key = os.environ.get(args.api_key_env, "").strip()
+        if not api_key:
             raise SystemExit(f"Environment variable {args.api_key_env} is not set")
-        headers["Authorization"] = f"Bearer {key}"
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
 
     raw_rows = [json.loads(line) for line in open(args.input, encoding="utf-8") if line.strip()]
     out_path = Path(args.output)
@@ -280,15 +367,21 @@ async def run_score(args: argparse.Namespace) -> None:
             async def handle(idx: int, rid: str, row: dict[str, Any]) -> None:
                 nonlocal ok_cnt, err_cnt
                 q = row["question"]
-                modes = ["canonical", "reverse"] if args.permute_mode == "both" else [args.permute_mode]
+                modes = (
+                    ["canonical", "reverse"]
+                    if (args.permute_mode == "both" and q.get("type") == "choice")
+                    else [args.permute_mode]
+                )
                 try:
                     vecs: list[list[float]] = []
-                    for m in modes:
-                        q_perm, perm = permute_question(q, m, shift=(idx % max(1, len(canonical_option_keys(q)) - 1)) + 1)
-                        async with sem:
+                    async with sem:
+                        for m in modes:
+                            q_perm, perm = permute_question(
+                                q, m, shift=(idx % max(1, len(canonical_option_keys(q)) - 1)) + 1
+                            )
                             ans = await post_systemone(client, base_url, model, row["state"], q_perm, headers)
-                        p_perm = extract_probs(ans, q_perm)
-                        vecs.append(unpermute_probs(p_perm, perm))
+                            p_perm = extract_probs(ans, q_perm)
+                            vecs.append(unpermute_probs(p_perm, perm))
                     avg_p = [sum(v[i] for v in vecs) / len(vecs) for i in range(len(vecs[0]))]
                     s = sum(avg_p)
                     avg_p = [p / s for p in avg_p]
@@ -343,6 +436,53 @@ def run_aggregate(args: argparse.Namespace) -> None:
         for name in score_maps:
             weights_map[name] = OPTION_B_PRESETS.get(name, {}).get("default_weight", 1.0)
 
+    # Optional per-teacher temperature calibration & weight fitting on public-gold rows ONLY
+    teacher_temps: dict[str, float] = {name: 1.0 for name in score_maps}
+    if args.calibrate_teachers or args.calibrate_weights:
+        cal_source = (
+            [json.loads(line) for line in open(args.calibration_raw, encoding="utf-8") if line.strip()]
+            if args.calibration_raw
+            else raw_rows
+        )
+        cal_gold_by_id: dict[str, int] = {}
+        for idx, row in enumerate(cal_source):
+            if row.get("label") is not None:
+                cal_gold_by_id[row_key(row, idx)] = int(row["label"])
+
+        if args.calibrate_teachers:
+            for name, smap in score_maps.items():
+                pairs: list[tuple[list[float], int]] = []
+                for rid, g in cal_gold_by_id.items():
+                    if rid in smap and 0 <= g < len(smap[rid]["probs"]):
+                        pairs.append((smap[rid]["probs"], g))
+                t_fit, raw_nll, cal_nll = fit_teacher_temperature(pairs)
+                teacher_temps[name] = t_fit
+                print(
+                    f"[calibrate] teacher={name} n_gold={len(pairs)} T={t_fit:.4f} "
+                    f"NLL: {raw_nll:.4f} -> {cal_nll:.4f}",
+                    flush=True,
+                )
+
+        if args.calibrate_weights:
+            names_all = list(score_maps.keys())
+            cal_items: list[tuple[dict[str, list[float]], int]] = []
+            for rid, g in cal_gold_by_id.items():
+                if all(rid in score_maps[n] for n in names_all):
+                    n0 = len(score_maps[names_all[0]][rid]["probs"])
+                    if 0 <= g < n0 and all(len(score_maps[n][rid]["probs"]) == n0 for n in names_all):
+                        p_map = {
+                            n: apply_temperature(score_maps[n][rid]["probs"], teacher_temps[n])
+                            for n in names_all
+                        }
+                        cal_items.append((p_map, g))
+            fitted_w, pool_nll = fit_pooling_weights(names_all, cal_items)
+            weights_map.update(fitted_w)
+            print(
+                f"[calibrate] fitted pooling weights (n_gold={len(cal_items)}, pooled NLL={pool_nll:.4f}): "
+                f"{json.dumps(fitted_w)}",
+                flush=True,
+            )
+
     kept_rows: list[dict[str, Any]] = []
     quarantine_rows: list[dict[str, Any]] = []
     stats = collections.Counter()
@@ -354,7 +494,7 @@ def run_aggregate(args: argparse.Namespace) -> None:
             stats["missing_teachers"] += 1
             continue
 
-        p_vecs = [score_maps[n][rid]["probs"] for n in avail_names]
+        p_vecs = [apply_temperature(score_maps[n][rid]["probs"], teacher_temps[n]) for n in avail_names]
         w_vecs = [weights_map.get(n, 1.0) for n in avail_names]
         n_opts = len(p_vecs[0])
         if any(len(pv) != n_opts for pv in p_vecs):
@@ -383,26 +523,31 @@ def run_aggregate(args: argparse.Namespace) -> None:
             "teachers": avail_names,
             "votes": dict(zip(avail_names, votes)),
             "consensus": consensus,
+            "teacher_temps": {n: round(teacher_temps[n], 4) for n in avail_names},
+            "teacher_weights": {n: round(weights_map.get(n, 1.0), 4) for n in avail_names},
         }
         if out_row.get("label") is None and args.set_argmax_label:
             out_row["label"] = int(max(range(n_opts), key=lambda i: pooled[i]))
 
-        # Quarantine policy
-        gold = row.get("label")
-        is_rejected = False
+        # Quarantine & hard-majority upweight policy
+        gold = None if row.get("label") is None else int(row["label"])
+        reason: str | None = None
         if consensus == "split":
-            is_rejected = True
+            reason = "split"
         elif jsd > args.max_jsd:
-            is_rejected = True
-        elif consensus == "majority" and args.drop_majority_without_gold:
-            if gold is None or int(gold) != top_vote:
-                is_rejected = True
-        elif consensus == "majority" and gold is not None and int(gold) == top_vote:
-            # Confirmed hard disagreement case: slight upweight
+            reason = "jsd"
+        elif gold is not None and top_vote != gold and pooled[gold] < args.min_gold_prob:
+            reason = "council_vs_gold"
+        elif consensus == "majority" and args.drop_majority_without_gold and gold != top_vote:
+            reason = "majority_unconfirmed"
+        elif consensus == "majority" and gold == top_vote:
             out_row["weight"] = round(float(out_row.get("weight", 1.0)) * args.hard_majority_weight, 4)
 
+        out_row["council_meta"]["reject"] = reason
         stats[f"consensus_{consensus}"] += 1
-        if is_rejected:
+        stats[f"task:{row.get('task', '?')}:{reason or 'kept'}"] += 1
+        if reason:
+            stats[f"reject_{reason}"] += 1
             stats["quarantined"] += 1
             quarantine_rows.append(out_row)
         else:
@@ -437,6 +582,7 @@ def main() -> None:
     ps.add_argument("--model", default=None, help="Override model ID")
     ps.add_argument("--base-url", default=None, help="Override /v1/systemone URL")
     ps.add_argument("--api-key-env", default=None, help="Env var holding Bearer API key (e.g. OPENROUTER_API_KEY)")
+    ps.add_argument("--api-key-file", default=None, help="File holding Bearer API key (e.g. ~/.openrouter_api_key)")
     ps.add_argument("--input", required=True, help="Input raw JSONL")
     ps.add_argument("--output", required=True, help="Output teacher scores JSONL")
     ps.add_argument("--permute-mode", choices=["canonical", "reverse", "cyclic", "both"], default="canonical")
@@ -452,8 +598,12 @@ def main() -> None:
     pa.add_argument("--quarantine", default=None, help="Optional JSONL for high-JSD / split rows (for System-2 tie-breaking)")
     pa.add_argument("--min-teachers", type=int, default=2)
     pa.add_argument("--max-jsd", type=float, default=0.28, help="Drop/quarantine items with inter-teacher JSD above this (nats)")
+    pa.add_argument("--min-gold-prob", type=float, default=0.20, help="Quarantine when council top vote != gold AND pooled prob on gold < this")
     pa.add_argument("--drop-majority-without-gold", action="store_true", help="Quarantine 2/3 majority splits unless confirmed by gold label")
     pa.add_argument("--hard-majority-weight", type=float, default=1.25, help="Upweight factor for gold-confirmed majority hard cases")
+    pa.add_argument("--calibrate-teachers", action="store_true", help="Fit per-teacher scalar temperature on gold rows before pooling and JSD")
+    pa.add_argument("--calibrate-weights", action="store_true", help="Fit 0.05-grid convex teacher pooling weights on gold rows")
+    pa.add_argument("--calibration-raw", default=None, help="Optional subset JSONL (e.g. public-gold only) used for temperature/weight calibration")
     pa.add_argument("--set-argmax-label", action="store_true", help="Populate `label` from pooled argmax when unlabeled")
 
     args = p.parse_args()

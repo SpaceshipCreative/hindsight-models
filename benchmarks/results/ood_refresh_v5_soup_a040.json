@@ -1,0 +1,7 @@
+{
+  "benchmark": "2WikiMultihopQA_val_OOD_page_refresh",
+  "n_cases": 400,
+  "ood_overall_acc": 92.8,
+  "ood_new_facts_caught": 98.0,
+  "ood_refreshes_skipped": 87.5
+}

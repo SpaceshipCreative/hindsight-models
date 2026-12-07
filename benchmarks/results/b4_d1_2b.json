@@ -1,0 +1,41 @@
+{
+  "model": "d1_2b",
+  "ops_pass": 5,
+  "ops_total": 5,
+  "ops_details": {
+    "ops1_rename": {
+      "pass": true,
+      "detail": "choice=yes p_no=0.0171"
+    },
+    "ops2_indirect_dep": {
+      "pass": true,
+      "detail": "choice=yes p_no=0.0065"
+    },
+    "ops3_unrelated": {
+      "pass": true,
+      "detail": "choice=no p_no=0.9443"
+    },
+    "ops4_partial_suff": {
+      "pass": true,
+      "detail": "score=1.0 exp=0.968"
+    },
+    "ops5_contradict_triage": {
+      "pass": true,
+      "detail": "choice=changes conf=0.923"
+    }
+  },
+  "filler_noul": {
+    "voila": 0.005304,
+    "Please continue": 0.100072,
+    "Thanks!": 0.013395,
+    "Sounds good, let me know.": 0.009694
+  },
+  "longmemeval_pointwise_r1": 80.0,
+  "longmemeval_pointwise_r5": 97.5,
+  "longmemeval_pointwise_r10": 97.5,
+  "pos_noul_median": 0.2288,
+  "pos_noul_mean": 0.2935,
+  "neg_noul_median": 0.015738,
+  "neg_noul_mean": 0.02523,
+  "neg_noul_min": 0.0027
+}

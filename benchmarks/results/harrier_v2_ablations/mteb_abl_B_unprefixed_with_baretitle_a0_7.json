@@ -1,0 +1,216 @@
+{
+  "model": "/home/ubuntu/models/harrier_v2_ablations/abl_B_unprefixed_with_baretitle_a0_7",
+  "backend": "st",
+  "tei_url": null,
+  "mode": "unprefixed",
+  "query_prompt_default": "",
+  "max_seq_length": 8192,
+  "english_only": false,
+  "nanobeir": 63.8,
+  "nanobeir_detail": {
+    "NanoArguAnaRetrieval": 63.47,
+    "NanoClimateFeverRetrieval": 32.78,
+    "NanoDBPediaRetrieval": 61.71,
+    "NanoFEVERRetrieval": 90.07,
+    "NanoFiQA2018Retrieval": 60.27,
+    "NanoHotpotQARetrieval": 82.91,
+    "NanoMSMARCORetrieval": 64.65,
+    "NanoNFCorpusRetrieval": 34.34,
+    "NanoNQRetrieval": 67.7,
+    "NanoQuoraRetrieval": 94.01,
+    "NanoSCIDOCSRetrieval": 50.04,
+    "NanoSciFactRetrieval": 79.38,
+    "NanoTouche2020Retrieval": 48.6
+  },
+  "scidocs_diag": {
+    "n_queries": 1000,
+    "n_corpus": 25657,
+    "n_empty_abstract_docs": 344,
+    "corpus_empty_abstract_pct": 1.34,
+    "ndcg_at_10": 24.61,
+    "ndcg_at_10_no_empty_abstracts": 24.83,
+    "unique_docs_in_top10": 7075,
+    "unique_docs_in_top1": 924,
+    "top10_slots_empty_abstract_pct": 9.94,
+    "top5_hubs_share_of_top10_slots_pct": 0.79,
+    "top_hubs": [
+      {
+        "doc_id": "9b9bac085208271dfd33fd333dcb76dcde8332b8",
+        "top10_hits": 20,
+        "pct_of_queries": 2.0,
+        "top1_hits": 7,
+        "char_len": 37,
+        "empty_abstract": true,
+        "preview": "On the Convergence of Adam and Beyond"
+      },
+      {
+        "doc_id": "3bc9f8eb5ba303816fd5f642f2e7408f0752d3c4",
+        "top10_hits": 18,
+        "pct_of_queries": 1.8,
+        "top1_hits": 1,
+        "char_len": 39,
+        "empty_abstract": true,
+        "preview": "WORDNET: A Lexical Database For English"
+      },
+      {
+        "doc_id": "3621bc359003e36707733650cccadf4333683293",
+        "top10_hits": 14,
+        "pct_of_queries": 1.4,
+        "top1_hits": 1,
+        "char_len": 36,
+        "empty_abstract": true,
+        "preview": "Neural Probabilistic Language Models"
+      },
+      {
+        "doc_id": "2e5f2b57f4c476dd69dc22ccdf547e48f40a994c",
+        "top10_hits": 14,
+        "pct_of_queries": 1.4,
+        "top1_hits": 0,
+        "char_len": 83,
+        "empty_abstract": true,
+        "preview": "Gradient Flow in Recurrent Nets : the Difficulty of Learning Long-Term Dependencies"
+      },
+      {
+        "doc_id": "9201bf6f8222c2335913002e13fbac640fc0f4ec",
+        "top10_hits": 13,
+        "pct_of_queries": 1.3,
+        "top1_hits": 2,
+        "char_len": 54,
+        "empty_abstract": true,
+        "preview": "Fully convolutional networks for semantic segmentation"
+      },
+      {
+        "doc_id": "f824415989a7863a37e581fdeec2f1d9f4d54f62",
+        "top10_hits": 10,
+        "pct_of_queries": 1.0,
+        "top1_hits": 1,
+        "char_len": 94,
+        "empty_abstract": true,
+        "preview": "Tweeties Squabbling: Positive and Negative Results in Applying Argument Mining on Social Media"
+      },
+      {
+        "doc_id": "ee742cdcec6fb80fda256c7202ffc3e7e2b34f4f",
+        "top10_hits": 10,
+        "pct_of_queries": 1.0,
+        "top1_hits": 2,
+        "char_len": 47,
+        "empty_abstract": true,
+        "preview": "The link-prediction problem for social networks"
+      },
+      {
+        "doc_id": "0fd6d5727215283bca296fe75852475e7c6c7ca0",
+        "top10_hits": 10,
+        "pct_of_queries": 1.0,
+        "top1_hits": 0,
+        "char_len": 77,
+        "empty_abstract": false,
+        "preview": "Deep learning methods for knowledge base population xxi Zusammenfassung xxiii"
+      },
+      {
+        "doc_id": "807c1f19047f96083e13614f7ce20f2ac98c239a",
+        "top10_hits": 10,
+        "pct_of_queries": 1.0,
+        "top1_hits": 0,
+        "char_len": 35,
+        "empty_abstract": true,
+        "preview": "C4.5: Programs for Machine Learning"
+      },
+      {
+        "doc_id": "563e821bb5ea825efb56b77484f5287f08cf3753",
+        "top10_hits": 10,
+        "pct_of_queries": 1.0,
+        "top1_hits": 2,
+        "char_len": 58,
+        "empty_abstract": true,
+        "preview": "Convolutional networks for images, speech, and time series"
+      },
+      {
+        "doc_id": "c39d04c6f3b84c77ad379d0358bfbe7148ad4fd2",
+        "top10_hits": 10,
+        "pct_of_queries": 1.0,
+        "top1_hits": 2,
+        "char_len": 53,
+        "empty_abstract": true,
+        "preview": "Risk-based adaptive security for smart IoT in eHealth"
+      },
+      {
+        "doc_id": "1a090df137014acab572aa5dc23449b270db64b4",
+        "top10_hits": 10,
+        "pct_of_queries": 1.0,
+        "top1_hits": 1,
+        "char_len": 45,
+        "empty_abstract": true,
+        "preview": "LIBSVM: a library for support vector machines"
+      },
+      {
+        "doc_id": "ba1c6e772e72fd04fba3585cdd75e063286f4f6d",
+        "top10_hits": 9,
+        "pct_of_queries": 0.9,
+        "top1_hits": 3,
+        "char_len": 105,
+        "empty_abstract": false,
+        "preview": "Assessing the severity of phishing attacks: A hybrid data mining approach Available online 19 August 2010"
+      },
+      {
+        "doc_id": "8687feb71453c7b6fb7b73802d0b77800b7285b9",
+        "top10_hits": 9,
+        "pct_of_queries": 0.9,
+        "top1_hits": 1,
+        "char_len": 94,
+        "empty_abstract": true,
+        "preview": "of Aperture Coupled Microstrip Antennas : History , Operation , Development , and Applications"
+      },
+      {
+        "doc_id": "edab384ff0d582807b7b819bcc79eff8cda8a0ef",
+        "top10_hits": 9,
+        "pct_of_queries": 0.9,
+        "top1_hits": 0,
+        "char_len": 60,
+        "empty_abstract": false,
+        "preview": "Efficient reinforcement learning using Gaussian processes IX"
+      }
+    ],
+    "cosine_calibration": {
+      "positive_max": {
+        "n": 1000,
+        "mean": 0.6852,
+        "std": 0.0659,
+        "p10": 0.6041,
+        "p50": 0.6895,
+        "p90": 0.7623,
+        "p95": 0.7813,
+        "p99": 0.8165,
+        "frac_lt_030": 0.0,
+        "frac_ge_030": 1.0,
+        "frac_ge_070": 0.438
+      },
+      "top1_retrieved": {
+        "n": 1000,
+        "mean": 0.7286,
+        "std": 0.0415,
+        "p10": 0.6782,
+        "p50": 0.7288,
+        "p90": 0.7796,
+        "p95": 0.7941,
+        "p99": 0.8282,
+        "frac_lt_030": 0.0,
+        "frac_ge_030": 1.0,
+        "frac_ge_070": 0.776
+      },
+      "random_corpus": {
+        "n": 10000,
+        "mean": 0.346,
+        "std": 0.0844,
+        "p10": 0.2436,
+        "p50": 0.3408,
+        "p90": 0.4572,
+        "p95": 0.493,
+        "p99": 0.5708,
+        "frac_lt_030": 0.3006,
+        "frac_ge_030": 0.6994,
+        "frac_ge_070": 0.0003
+      }
+    },
+    "elapsed_s": 220.5
+  }
+}

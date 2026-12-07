@@ -1,0 +1,612 @@
+{
+  "workspace_id": "harrier-public-eval",
+  "counts": {
+    "documents": 1053,
+    "by_level": {
+      "explicit": 967,
+      "inductive": 53,
+      "deductive": 33
+    },
+    "messages": 421,
+    "doc_queries": 161,
+    "skipped_doc_queries": 31,
+    "msg_queries": 172,
+    "skipped_msg_queries": 20,
+    "conc_msg_pairs": 1004,
+    "dream_src_pairs": 337
+  },
+  "results": {
+    "v2e_a1_0": {
+      "conclusions": {
+        "overall": {
+          "n": 161,
+          "R@1": 57.76,
+          "R@10": 85.51,
+          "R@50": 99.38,
+          "MRR@10": 67.7,
+          "nDCG@10": 71.08,
+          "pos_mean": 0.5077,
+          "rand_mean": 0.1112,
+          "margin": 0.3965
+        },
+        "by_query_type": {
+          "causal": {
+            "n": 28,
+            "R@1": 60.71,
+            "R@10": 86.61,
+            "R@50": 100.0,
+            "MRR@10": 70.39,
+            "nDCG@10": 72.89,
+            "pos_mean": 0.5349,
+            "rand_mean": 0.1176,
+            "margin": 0.4174
+          },
+          "current_state": {
+            "n": 42,
+            "R@1": 69.05,
+            "R@10": 91.67,
+            "R@50": 100.0,
+            "MRR@10": 76.87,
+            "nDCG@10": 79.46,
+            "pos_mean": 0.5644,
+            "rand_mean": 0.1185,
+            "margin": 0.4459
+          },
+          "entity_exact": {
+            "n": 27,
+            "R@1": 55.56,
+            "R@10": 80.56,
+            "R@50": 100.0,
+            "MRR@10": 66.36,
+            "nDCG@10": 68.9,
+            "pos_mean": 0.4903,
+            "rand_mean": 0.1029,
+            "margin": 0.3874
+          },
+          "observation": {
+            "n": 35,
+            "R@1": 40.0,
+            "R@10": 82.62,
+            "R@50": 97.14,
+            "MRR@10": 53.68,
+            "nDCG@10": 59.77,
+            "pos_mean": 0.4269,
+            "rand_mean": 0.1084,
+            "margin": 0.3185
+          },
+          "temporal": {
+            "n": 29,
+            "R@1": 62.07,
+            "R@10": 83.62,
+            "R@50": 100.0,
+            "MRR@10": 69.98,
+            "nDCG@10": 72.88,
+            "pos_mean": 0.5133,
+            "rand_mean": 0.1158,
+            "margin": 0.3975
+          }
+        }
+      },
+      "messages": {
+        "overall": {
+          "n": 172,
+          "R@1": 42.44,
+          "R@10": 89.29,
+          "R@50": 99.13,
+          "MRR@10": 61.48,
+          "nDCG@10": 66.67,
+          "pos_mean": 0.4618,
+          "rand_mean": 0.1168,
+          "margin": 0.3451
+        },
+        "by_query_type": {
+          "causal": {
+            "n": 32,
+            "R@1": 46.88,
+            "R@10": 92.71,
+            "R@50": 100.0,
+            "MRR@10": 65.19,
+            "nDCG@10": 71.01,
+            "pos_mean": 0.4803,
+            "rand_mean": 0.1153,
+            "margin": 0.365
+          },
+          "current_state": {
+            "n": 48,
+            "R@1": 35.42,
+            "R@10": 90.28,
+            "R@50": 100.0,
+            "MRR@10": 58.03,
+            "nDCG@10": 64.46,
+            "pos_mean": 0.4873,
+            "rand_mean": 0.1308,
+            "margin": 0.3565
+          },
+          "entity_exact": {
+            "n": 31,
+            "R@1": 45.16,
+            "R@10": 90.32,
+            "R@50": 100.0,
+            "MRR@10": 63.68,
+            "nDCG@10": 70.35,
+            "pos_mean": 0.4621,
+            "rand_mean": 0.1125,
+            "margin": 0.3496
+          },
+          "observation": {
+            "n": 34,
+            "R@1": 50.0,
+            "R@10": 89.95,
+            "R@50": 100.0,
+            "MRR@10": 66.85,
+            "nDCG@10": 69.53,
+            "pos_mean": 0.4282,
+            "rand_mean": 0.1005,
+            "margin": 0.3277
+          },
+          "temporal": {
+            "n": 27,
+            "R@1": 37.04,
+            "R@10": 81.48,
+            "R@50": 94.44,
+            "MRR@10": 53.93,
+            "nDCG@10": 57.62,
+            "pos_mean": 0.4369,
+            "rand_mean": 0.1304,
+            "margin": 0.3064
+          }
+        }
+      },
+      "pair_cosines": {
+        "conclusion_to_message": 0.5488,
+        "dreamed_to_source_doc": 0.5663,
+        "unrelated_docs": 0.2238
+      },
+      "elapsed_sec": 10.4
+    },
+    "v2e_a0_85": {
+      "conclusions": {
+        "overall": {
+          "n": 161,
+          "R@1": 57.76,
+          "R@10": 84.83,
+          "R@50": 99.17,
+          "MRR@10": 67.42,
+          "nDCG@10": 70.36,
+          "pos_mean": 0.5189,
+          "rand_mean": 0.1381,
+          "margin": 0.3808
+        },
+        "by_query_type": {
+          "causal": {
+            "n": 28,
+            "R@1": 60.71,
+            "R@10": 86.61,
+            "R@50": 100.0,
+            "MRR@10": 69.2,
+            "nDCG@10": 71.36,
+            "pos_mean": 0.5448,
+            "rand_mean": 0.1447,
+            "margin": 0.4001
+          },
+          "current_state": {
+            "n": 42,
+            "R@1": 66.67,
+            "R@10": 94.84,
+            "R@50": 100.0,
+            "MRR@10": 75.42,
+            "nDCG@10": 79.04,
+            "pos_mean": 0.5734,
+            "rand_mean": 0.1459,
+            "margin": 0.4275
+          },
+          "entity_exact": {
+            "n": 27,
+            "R@1": 59.26,
+            "R@10": 79.63,
+            "R@50": 100.0,
+            "MRR@10": 68.27,
+            "nDCG@10": 69.15,
+            "pos_mean": 0.5032,
+            "rand_mean": 0.129,
+            "margin": 0.3741
+          },
+          "observation": {
+            "n": 35,
+            "R@1": 37.14,
+            "R@10": 80.71,
+            "R@50": 96.19,
+            "MRR@10": 52.17,
+            "nDCG@10": 58.87,
+            "pos_mean": 0.4394,
+            "rand_mean": 0.1333,
+            "margin": 0.3061
+          },
+          "temporal": {
+            "n": 29,
+            "R@1": 65.52,
+            "R@10": 78.45,
+            "R@50": 100.0,
+            "MRR@10": 71.73,
+            "nDCG@10": 71.82,
+            "pos_mean": 0.5258,
+            "rand_mean": 0.1453,
+            "margin": 0.3805
+          }
+        }
+      },
+      "messages": {
+        "overall": {
+          "n": 172,
+          "R@1": 41.86,
+          "R@10": 88.71,
+          "R@50": 98.26,
+          "MRR@10": 60.77,
+          "nDCG@10": 65.93,
+          "pos_mean": 0.4735,
+          "rand_mean": 0.1435,
+          "margin": 0.3301
+        },
+        "by_query_type": {
+          "causal": {
+            "n": 32,
+            "R@1": 40.62,
+            "R@10": 92.71,
+            "R@50": 100.0,
+            "MRR@10": 61.7,
+            "nDCG@10": 68.88,
+            "pos_mean": 0.4916,
+            "rand_mean": 0.1421,
+            "margin": 0.3494
+          },
+          "current_state": {
+            "n": 48,
+            "R@1": 35.42,
+            "R@10": 90.28,
+            "R@50": 100.0,
+            "MRR@10": 57.91,
+            "nDCG@10": 64.27,
+            "pos_mean": 0.4998,
+            "rand_mean": 0.1585,
+            "margin": 0.3413
+          },
+          "entity_exact": {
+            "n": 31,
+            "R@1": 51.61,
+            "R@10": 90.32,
+            "R@50": 100.0,
+            "MRR@10": 66.06,
+            "nDCG@10": 71.66,
+            "pos_mean": 0.4734,
+            "rand_mean": 0.1389,
+            "margin": 0.3345
+          },
+          "observation": {
+            "n": 34,
+            "R@1": 50.0,
+            "R@10": 89.95,
+            "R@50": 97.06,
+            "MRR@10": 66.75,
+            "nDCG@10": 69.25,
+            "pos_mean": 0.4394,
+            "rand_mean": 0.1261,
+            "margin": 0.3133
+          },
+          "temporal": {
+            "n": 27,
+            "R@1": 33.33,
+            "R@10": 77.78,
+            "R@50": 92.59,
+            "MRR@10": 51.17,
+            "nDCG@10": 54.59,
+            "pos_mean": 0.4487,
+            "rand_mean": 0.1586,
+            "margin": 0.2901
+          }
+        }
+      },
+      "pair_cosines": {
+        "conclusion_to_message": 0.5649,
+        "dreamed_to_source_doc": 0.5796,
+        "unrelated_docs": 0.2562
+      },
+      "elapsed_sec": 5.5
+    },
+    "v2e_a0_75": {
+      "conclusions": {
+        "overall": {
+          "n": 161,
+          "R@1": 56.52,
+          "R@10": 84.32,
+          "R@50": 99.17,
+          "MRR@10": 66.61,
+          "nDCG@10": 70.14,
+          "pos_mean": 0.5294,
+          "rand_mean": 0.1621,
+          "margin": 0.3673
+        },
+        "by_query_type": {
+          "causal": {
+            "n": 28,
+            "R@1": 57.14,
+            "R@10": 86.61,
+            "R@50": 100.0,
+            "MRR@10": 67.41,
+            "nDCG@10": 70.66,
+            "pos_mean": 0.5539,
+            "rand_mean": 0.1688,
+            "margin": 0.3851
+          },
+          "current_state": {
+            "n": 42,
+            "R@1": 69.05,
+            "R@10": 92.46,
+            "R@50": 100.0,
+            "MRR@10": 76.42,
+            "nDCG@10": 79.24,
+            "pos_mean": 0.5828,
+            "rand_mean": 0.1705,
+            "margin": 0.4123
+          },
+          "entity_exact": {
+            "n": 27,
+            "R@1": 55.56,
+            "R@10": 81.48,
+            "R@50": 100.0,
+            "MRR@10": 66.46,
+            "nDCG@10": 69.45,
+            "pos_mean": 0.5144,
+            "rand_mean": 0.1522,
+            "margin": 0.3622
+          },
+          "observation": {
+            "n": 35,
+            "R@1": 37.14,
+            "R@10": 79.76,
+            "R@50": 96.19,
+            "MRR@10": 52.87,
+            "nDCG@10": 59.31,
+            "pos_mean": 0.4512,
+            "rand_mean": 0.1559,
+            "margin": 0.2953
+          },
+          "temporal": {
+            "n": 29,
+            "R@1": 62.07,
+            "R@10": 78.45,
+            "R@50": 100.0,
+            "MRR@10": 68.34,
+            "nDCG@10": 70.18,
+            "pos_mean": 0.5369,
+            "rand_mean": 0.1706,
+            "margin": 0.3663
+          }
+        }
+      },
+      "messages": {
+        "overall": {
+          "n": 172,
+          "R@1": 41.28,
+          "R@10": 87.84,
+          "R@50": 98.26,
+          "MRR@10": 60.01,
+          "nDCG@10": 65.1,
+          "pos_mean": 0.4843,
+          "rand_mean": 0.167,
+          "margin": 0.3172
+        },
+        "by_query_type": {
+          "causal": {
+            "n": 32,
+            "R@1": 40.62,
+            "R@10": 88.02,
+            "R@50": 100.0,
+            "MRR@10": 60.86,
+            "nDCG@10": 66.76,
+            "pos_mean": 0.5012,
+            "rand_mean": 0.1657,
+            "margin": 0.3355
+          },
+          "current_state": {
+            "n": 48,
+            "R@1": 37.5,
+            "R@10": 90.28,
+            "R@50": 100.0,
+            "MRR@10": 58.87,
+            "nDCG@10": 65.06,
+            "pos_mean": 0.5108,
+            "rand_mean": 0.1828,
+            "margin": 0.328
+          },
+          "entity_exact": {
+            "n": 31,
+            "R@1": 51.61,
+            "R@10": 90.32,
+            "R@50": 100.0,
+            "MRR@10": 65.7,
+            "nDCG@10": 71.38,
+            "pos_mean": 0.4846,
+            "rand_mean": 0.1622,
+            "margin": 0.3224
+          },
+          "observation": {
+            "n": 34,
+            "R@1": 47.06,
+            "R@10": 89.95,
+            "R@50": 97.06,
+            "MRR@10": 64.3,
+            "nDCG@10": 67.15,
+            "pos_mean": 0.4501,
+            "rand_mean": 0.149,
+            "margin": 0.3011
+          },
+          "temporal": {
+            "n": 27,
+            "R@1": 29.63,
+            "R@10": 77.78,
+            "R@50": 92.59,
+            "MRR@10": 49.11,
+            "nDCG@10": 53.42,
+            "pos_mean": 0.4599,
+            "rand_mean": 0.183,
+            "margin": 0.2769
+          }
+        }
+      },
+      "pair_cosines": {
+        "conclusion_to_message": 0.5783,
+        "dreamed_to_source_doc": 0.5908,
+        "unrelated_docs": 0.2833
+      },
+      "elapsed_sec": 5.5
+    },
+    "v2e_a0_65": {
+      "conclusions": {
+        "overall": {
+          "n": 161,
+          "R@1": 56.52,
+          "R@10": 84.32,
+          "R@50": 97.93,
+          "MRR@10": 66.7,
+          "nDCG@10": 69.83,
+          "pos_mean": 0.5425,
+          "rand_mean": 0.1918,
+          "margin": 0.3507
+        },
+        "by_query_type": {
+          "causal": {
+            "n": 28,
+            "R@1": 53.57,
+            "R@10": 88.39,
+            "R@50": 100.0,
+            "MRR@10": 64.94,
+            "nDCG@10": 69.41,
+            "pos_mean": 0.5656,
+            "rand_mean": 0.1985,
+            "margin": 0.3671
+          },
+          "current_state": {
+            "n": 42,
+            "R@1": 71.43,
+            "R@10": 92.46,
+            "R@50": 100.0,
+            "MRR@10": 77.71,
+            "nDCG@10": 79.45,
+            "pos_mean": 0.5937,
+            "rand_mean": 0.2005,
+            "margin": 0.3932
+          },
+          "entity_exact": {
+            "n": 27,
+            "R@1": 55.56,
+            "R@10": 79.63,
+            "R@50": 100.0,
+            "MRR@10": 66.05,
+            "nDCG@10": 68.6,
+            "pos_mean": 0.5291,
+            "rand_mean": 0.1813,
+            "margin": 0.3478
+          },
+          "observation": {
+            "n": 35,
+            "R@1": 37.14,
+            "R@10": 79.76,
+            "R@50": 96.19,
+            "MRR@10": 53.96,
+            "nDCG@10": 59.34,
+            "pos_mean": 0.4658,
+            "rand_mean": 0.1842,
+            "margin": 0.2816
+          },
+          "temporal": {
+            "n": 29,
+            "R@1": 62.07,
+            "R@10": 78.45,
+            "R@50": 93.1,
+            "MRR@10": 68.43,
+            "nDCG@10": 70.11,
+            "pos_mean": 0.551,
+            "rand_mean": 0.2015,
+            "margin": 0.3496
+          }
+        }
+      },
+      "messages": {
+        "overall": {
+          "n": 172,
+          "R@1": 43.02,
+          "R@10": 86.63,
+          "R@50": 97.67,
+          "MRR@10": 60.56,
+          "nDCG@10": 64.68,
+          "pos_mean": 0.4976,
+          "rand_mean": 0.1962,
+          "margin": 0.3014
+        },
+        "by_query_type": {
+          "causal": {
+            "n": 32,
+            "R@1": 40.62,
+            "R@10": 88.02,
+            "R@50": 100.0,
+            "MRR@10": 60.71,
+            "nDCG@10": 66.5,
+            "pos_mean": 0.5134,
+            "rand_mean": 0.1951,
+            "margin": 0.3183
+          },
+          "current_state": {
+            "n": 48,
+            "R@1": 39.58,
+            "R@10": 89.24,
+            "R@50": 100.0,
+            "MRR@10": 59.35,
+            "nDCG@10": 64.76,
+            "pos_mean": 0.5239,
+            "rand_mean": 0.2123,
+            "margin": 0.3116
+          },
+          "entity_exact": {
+            "n": 31,
+            "R@1": 51.61,
+            "R@10": 87.1,
+            "R@50": 100.0,
+            "MRR@10": 65.7,
+            "nDCG@10": 70.49,
+            "pos_mean": 0.4979,
+            "rand_mean": 0.191,
+            "margin": 0.3069
+          },
+          "observation": {
+            "n": 34,
+            "R@1": 50.0,
+            "R@10": 89.95,
+            "R@50": 97.06,
+            "MRR@10": 65.1,
+            "nDCG@10": 66.87,
+            "pos_mean": 0.464,
+            "rand_mean": 0.1774,
+            "margin": 0.2866
+          },
+          "temporal": {
+            "n": 27,
+            "R@1": 33.33,
+            "R@10": 75.62,
+            "R@50": 88.89,
+            "MRR@10": 50.9,
+            "nDCG@10": 52.98,
+            "pos_mean": 0.4742,
+            "rand_mean": 0.2127,
+            "margin": 0.2615
+          }
+        }
+      },
+      "pair_cosines": {
+        "conclusion_to_message": 0.5939,
+        "dreamed_to_source_doc": 0.6043,
+        "unrelated_docs": 0.3158
+      },
+      "elapsed_sec": 5.5
+    }
+  }
+}

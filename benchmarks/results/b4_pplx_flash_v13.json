@@ -1,0 +1,41 @@
+{
+  "model": "pplx_flash_v13",
+  "ops_pass": 5,
+  "ops_total": 5,
+  "ops_details": {
+    "ops1_rename": {
+      "pass": true,
+      "detail": "choice=yes p_no=0.0028"
+    },
+    "ops2_indirect_dep": {
+      "pass": true,
+      "detail": "choice=yes p_no=0.0036"
+    },
+    "ops3_unrelated": {
+      "pass": true,
+      "detail": "choice=no p_no=0.9887"
+    },
+    "ops4_partial_suff": {
+      "pass": true,
+      "detail": "score=0.9935265667495377 exp=0.994"
+    },
+    "ops5_contradict_triage": {
+      "pass": true,
+      "detail": "choice=changes conf=0.886"
+    }
+  },
+  "filler_noul": {
+    "voila": 0.045052,
+    "Please continue": 0.006826,
+    "Thanks!": 0.004278,
+    "Sounds good, let me know.": 0.003548
+  },
+  "longmemeval_pointwise_r1": 90.0,
+  "longmemeval_pointwise_r5": 97.5,
+  "longmemeval_pointwise_r10": 97.5,
+  "pos_noul_median": 0.6796,
+  "pos_noul_mean": 0.5499,
+  "neg_noul_median": 0.001295,
+  "neg_noul_mean": 0.005617,
+  "neg_noul_min": 0.000556
+}

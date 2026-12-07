@@ -1,13 +1,18 @@
-"""Synthetic Hindsight retrieval & hard-negative generator for Harrier-0.6B LoRA.
+"""Synthetic Hindsight retrieval & hard-negative generator for Harrier-0.6B LoRA (v2a English-first).
 
-Targets the exact Hindsight recall failure modes + benchmarks.hindsight.ai/models/embeddings:
-1. error_code: Exact alphanumeric error/fault/ticket codes with 1-char mutated hard negatives.
-2. rare_surname: Rare multi-subword surnames/proper nouns with similar-surname hard negatives.
-3. cause_chain: Multi-hop causal chains (A -> B -> C) bridging root causes to symptom queries.
-4. temporal_memory: Timestamped facts with superseded/other-month same-entity hard negatives.
-5. beam_chunks: ~3,000-character Hindsight-sized multi-session dialogue chunks + hard distractors.
-6. multilingual_mem: Explicit Portuguese, Traditional Chinese (zh-Hant), Simplified Chinese,
-   Spanish, French, German, Japanese, and Korean retrieval pairs with hard negatives.
+Fixes from v1 audit:
+1. error_code: Includes the same-cause/same-fix different-code negative FIRST (never dropped by slicing),
+   normalized weight=1.0, reduced count (Postgres FTS already covers exact codes in Hindsight).
+2. rare_surname: 100+ disjoint surnames split into train / val-gold / val-neg pools; unambiguous
+   (surname, topic)-unique queries so val negatives never collide with val positives.
+3. cause_chain: Collapsed to ONE multi-gold row per scenario (positives=[h1, h2]) — eliminates
+   3-way duplicate-query false in-batch negatives and val R@1 ceiling.
+4. beam_chunks & beam_turns: Separate distinct queries (no shared query collision), guaranteed
+   non-truncated needle placement (budgeted fillers before insertion), and cross-scenario
+   negative chunks (no cyclic-rotation duplicate fillers).
+5. hindsight_facts: NEW — short LLM-extracted agent memory facts matching what Hindsight's
+   retain pipeline actually stores (preferences, knowledge updates, decisions, temporal anchors).
+6. English-first default: --n-multiling-packets defaults to 0 (opt-in), all weights normalized to 1.0.
 """
 from __future__ import annotations
 
@@ -41,6 +46,16 @@ RARE_SURNAMES = [
     "Xochitl-Ramos", "Iturralde", "Echeverria", "Villalobos", "Aguinaga",
     "Takahashi-Sato", "Watanabe-Kubo", "Nakamura-Hori", "Hasegawa", "Fujimoto",
     "Gwang-Hyeon", "Seong-Min", "Hwangbo", "Namgung", "Jegal",
+    "Kowalewski", "Chmielewski", "Dabrowski-Krol", "Wierzbicki", "Jastrzebski",
+    "Mukhopadhyay", "Bandopadhyay", "Raghavendran", "Balasubramanian", "Chandrasekhar",
+    "Adebayo-Ogunleye", "Chukwuemeka", "Ndlovu-Khumalo", "Mokoena", "Tshabalala",
+    "Karamanlis", "Stavropoulos", "Georgiadis", "Dimitriadou", "Nikolaidis",
+    "Schwarzenegger-Kahn", "Biedenkopf", "Krieger-Vogel", "Oberholzer", "Bruckner-Mayr",
+    "Peeters-Claessens", "De Vries-Bakker", "Van Leeuwenhoek", "Hendrikse", "Schoonhoven",
+    "Hietanen-Koski", "Jarvinen", "Miettinen", "Korhonen-Laine", "Vanhanen",
+    "Arrizabalaga", "Urruticoechea", "Bengoetxea", "Etxebarria", "Zubieta",
+    "Morimoto-Kato", "Shimizu-Ota", "Kobayashi-Ito", "Matsumoto", "Yamaguchi-Abe",
+    "Yeon-Jae", "Byung-Chul", "Sunwoo", "Sagong", "Seonu",
 ]
 
 CODE_PREFIXES = [
@@ -160,8 +175,14 @@ def build_programmatic_error_code_examples(rng: random.Random, n_total: int = 12
         pos = doc_tpl.format(code=code, svc=svc, cause=cause, fix=fix, org=org, op=op, region=region, month=month, year=year, date=date, ver=ver)
         query = q_tpl.format(code=code, svc=svc, org=org, op=op)
 
-        # Build 4 ultra-hard negatives: 3 with 1-char mutated codes on the SAME service/template, 1 different code/cause
-        negs = []
+        # Build 4 ultra-hard negatives:
+        # Put the SAME-cause/SAME-fix different-code negative FIRST so even n_hard_negs=3 ALWAYS trains on it!
+        negs = [
+            doc_tpl.format(
+                code=make_code(rng), svc=svc, cause=cause, fix=fix,
+                org=org, op=op, region=region, month=month, year=year, date=date, ver=ver
+            )
+        ]
         used = {code}
         for _ in range(3):
             mc = mutate_code(code, rng)
@@ -172,25 +193,23 @@ def build_programmatic_error_code_examples(rng: random.Random, n_total: int = 12
                 code=mc, svc=svc, cause=rng.choice(causes), fix=rng.choice(fixes),
                 org=org, op=op, region=region, month=month, year=year, date=date, ver=ver
             ))
-        negs.append(doc_tpl.format(
-            code=make_code(rng), svc=svc, cause=cause, fix=fix,
-            org=org, op=op, region=region, month=month, year=year, date=date, ver=ver
-        ))
 
         row = {
             "id": f"prog_errcode_{i}",
+            "group_id": f"errcode:{i}",
             "task": "error_code",
             "query": query,
             "positive": pos,
+            "positives": [pos],
             "negatives": negs,
-            "weight": 1.3,
+            "weight": 1.0,
         }
         (val_out if is_val_id(f"errcode:{code}:{i}", 0.12) else train_out).append(row)
     return train_out, val_out
 
 
-def build_programmatic_rare_surname_examples(rng: random.Random, n_total: int = 1000) -> tuple[list[dict], list[dict]]:
-    """Fast programmatic rare-surname retrieval pairs with same-context different-surname hard negatives."""
+def build_programmatic_rare_surname_examples(rng: random.Random, n_total: int = 300) -> tuple[list[dict], list[dict]]:
+    """Unambiguous rare-surname retrieval pairs with disjoint train / val-gold / val-neg surname pools."""
     first_names = [
         "Elena", "Marcus", "Priya", "Tomasz", "Nadia", "Kenji", "Soren", "Camila",
         "Tariq", "Hannah", "Mateo", "Amina", "Lukas", "Mei-Ling", "Darius", "Ananya",
@@ -203,6 +222,10 @@ def build_programmatic_rare_surname_examples(rng: random.Random, n_total: int = 
         "Q3 telemetry migration", "battery inverter warranty audit", "FHIR R4 cutover",
         "warehouse conveyor calibration", "multi-region failover drill", "PCI-DSS evidence sign-off",
         "cold-chain sensor replacement", "settlement batch reconciliation",
+        "zero-downtime Postgres upgrade", "regional cold-storage expansion",
+        "OAuth token rotation rollout", "clinical sample barcode standardization",
+        "HVAC chiller load balancing", "customs EDI schema transition",
+        "invoice ledger partitioning", "satellite uplink redundancy test",
     ]
     notes = [
         "approved extending the retention window to 180 days",
@@ -212,36 +235,50 @@ def build_programmatic_rare_surname_examples(rng: random.Random, n_total: int = 
         "recommended pausing automated rollouts during peak billing",
         "authored the revised incident escalation checklist",
     ]
+    # Every query uniquely identifies BOTH surname AND topic (no underspecified "Find the note mentioning {surname}")
     q_templates = [
         "What did {full} recommend or decide regarding {topic}?",
-        "Which project or role is {surname} responsible for?",
-        "Find the note mentioning {surname}.",
         "What action did {surname} take on {topic}?",
+        "Summarize {surname}'s update from the {topic} meeting note on {date}.",
     ]
 
     train_out, val_out = [], []
-    # Partition surnames into train vs val surnames so val tests TRUE unseen rare surnames!
+    # Partition surnames into 3 DISJOINT pools:
+    # - train_surnames: train positives + train negatives
+    # - val_gold_surnames: unseen val positives
+    # - val_neg_surnames: val hard negatives (never collide with any val query's gold surname!)
     all_surnames = list(RARE_SURNAMES)
     rng.shuffle(all_surnames)
-    val_surnames = all_surnames[:8]
-    train_surnames = all_surnames[8:]
+    val_gold_surnames = all_surnames[:20]
+    val_neg_surnames = all_surnames[20:40]
+    train_surnames = all_surnames[40:]
 
-    for i in range(n_total):
-        is_v = (i % 9 == 0)
-        pool = val_surnames if is_v else train_surnames
-        surname = rng.choice(pool)
+    used_pairs: set[tuple[str, str]] = set()
+    attempts = 0
+    i = 0
+    while i < n_total and attempts < n_total * 20:
+        attempts += 1
+        is_v = (i % 8 == 0)
+        pos_pool = val_gold_surnames if is_v else train_surnames
+        neg_pool = val_neg_surnames if is_v else train_surnames
+
+        surname = rng.choice(pos_pool)
+        topic = rng.choice(topics)
+        if (surname, topic) in used_pairs:
+            continue
+        used_pairs.add((surname, topic))
+
         fn = rng.choice(first_names)
         full = f"{fn} {surname}"
         role = rng.choice(roles)
-        topic = rng.choice(topics)
         note = rng.choice(notes)
         date = f"2026-{rng.randint(1,11):02d}-{rng.randint(1,28):02d}"
 
         pos = f"[{date}] Meeting note ({topic}): {full} ({role}) {note}."
-        query = rng.choice(q_templates).format(full=full, surname=surname, topic=topic)
+        query = rng.choice(q_templates).format(full=full, surname=surname, topic=topic, date=date)
 
-        # 4 hard negatives: exact same topic, date, and role structure with DIFFERENT rare surnames
-        other_surnames = [s for s in pool if s != surname]
+        # 4 hard negatives: exact same topic & date with DIFFERENT surnames from the disjoint negative pool
+        other_surnames = [s for s in neg_pool if s != surname]
         negs = []
         for neg_s in rng.sample(other_surnames, k=min(4, len(other_surnames))):
             neg_fn = rng.choice(first_names)
@@ -249,13 +286,16 @@ def build_programmatic_rare_surname_examples(rng: random.Random, n_total: int = 
 
         row = {
             "id": f"prog_surname_{i}",
+            "group_id": f"surname:{surname}:{topic}",
             "task": "rare_surname",
             "query": query,
             "positive": pos,
+            "positives": [pos],
             "negatives": negs,
-            "weight": 1.3,
+            "weight": 1.0,
         }
         (val_out if is_v else train_out).append(row)
+        i += 1
     return train_out, val_out
 
 
@@ -324,11 +364,60 @@ def temporal_and_chunk_prompt(domain: str, seed_num: int) -> str:
 Return JSON with:
 - "query_temporal": A query asking about a specific month/quarter/event timeframe (e.g. "What happened in February 2026..." or "Which vendor change took effect last month in October 2026?").
 - "positive_temporal": A timestamped memory (2-4 sentences) answering query_temporal for that exact date/month.
-- "temporal_hard_negatives": list of 3 memories about the EXACT SAME entity/service/person from DIFFERENT months/years that do NOT match the requested timeframe.
-- "dialogue_query": A specific factual question about a detail buried inside a long multi-turn conversation.
-- "dialogue_needle_turns": A realistic 4-6 turn user/assistant dialogue excerpt containing the exact answer to dialogue_query.
-- "dialogue_filler_blocks": list of 4 realistic 6-8 turn user/assistant dialogue excerpts (each ~700-900 chars) in the SAME domain/persona that do NOT answer dialogue_query (used both as surrounding filler to build ~3000-char Hindsight chunks and as hard negative chunks!).
-Strictly JSON: {{"query_temporal": "...", "positive_temporal": "...", "temporal_hard_negatives": [...], "dialogue_query": "...", "dialogue_needle_turns": "...", "dialogue_filler_blocks": [...]}}"""
+- "temporal_hard_negatives": list of 4 memories about the EXACT SAME entity/service/person from DIFFERENT months/years that do NOT match the requested timeframe.
+- "chunk_query": A specific factual question about a detail buried inside a long multi-turn conversation.
+- "chunk_needle_turns": A realistic 4-6 turn user/assistant dialogue excerpt containing the exact answer to chunk_query.
+- "turn_query": A DIFFERENT factual question (unrelated to chunk_query!) about another detail from a separate session in this domain.
+- "turn_needle": A concise 2-4 turn user/assistant dialogue excerpt directly answering turn_query.
+- "dialogue_filler_blocks": list of 4 realistic 6-8 turn user/assistant dialogue excerpts (each ~650-800 chars) in the SAME domain/persona that answer NEITHER chunk_query NOR turn_query.
+Strictly JSON: {{"query_temporal": "...", "positive_temporal": "...", "temporal_hard_negatives": [...], "chunk_query": "...", "chunk_needle_turns": "...", "turn_query": "...", "turn_needle": "...", "dialogue_filler_blocks": [...]}}"""
+
+
+def hindsight_facts_prompt(domain: str, seed_num: int) -> str:
+    return f"""Create 3 realistic Hindsight agent-memory retrieval pairs in domain: "{domain}". Seed #{seed_num}.
+Hindsight's retain pipeline stores SHORT, standalone LLM-extracted memory facts (1-2 sentences each, often with a date or entity), NOT raw multi-page transcripts.
+Cover 3 distinct recall patterns across the 3 items:
+  Item 0: User/team preference or standing policy (subtle phrasing in query that does not reuse keywords verbatim).
+  Item 1: Knowledge update / superseded decision (query asks for the CURRENT or UPDATED state; hard negatives are earlier superseded facts about the same entity).
+  Item 2: Indirect episodic or causal memory (query describes a symptom, person, or project goal without naming the exact tool/vendor in the fact).
+Return JSON with key "items": list of 3 objects, each having:
+- "query": natural user recall query (1 sentence)
+- "positive": concise 1-2 sentence extracted Hindsight memory fact that answers the query
+- "hard_negatives": list of 4 concise 1-2 sentence extracted memory facts about the SAME person/project/domain that do NOT answer the query (e.g. superseded state, adjacent team, wrong timeframe).
+Strictly JSON: {{"items": [{{"query": "...", "positive": "...", "hard_negatives": ["...", "...", "...", "..."]}}, ...]}}"""
+
+
+def assemble_chunk_with_needle(
+    needle: str,
+    fillers: list[str],
+    max_chars: int = 3600,
+    rng: random.Random | None = None,
+) -> str:
+    """Insert `needle` at a random slot inside filler blocks while GUARANTEEING the needle is never truncated."""
+    r = rng or random
+    clean_needle = needle.strip()
+    sep = "\n\n"
+    # Reserve space for needle + separators so slicing can NEVER chop off the needle!
+    budget = max(0, max_chars - len(clean_needle) - len(sep) * (len(fillers) + 1))
+    trimmed_fillers: list[str] = []
+    used = 0
+    for f in fillers:
+        f = f.strip()
+        if not f or used >= budget:
+            continue
+        rem = budget - used
+        if len(f) <= rem:
+            trimmed_fillers.append(f)
+            used += len(f)
+        elif rem >= 200:
+            trimmed_fillers.append(f[:rem].rstrip())
+            used = budget
+            break
+    ins = r.randint(0, len(trimmed_fillers))
+    parts = trimmed_fillers[:ins] + [clean_needle] + trimmed_fillers[ins:]
+    chunk = sep.join(parts)
+    assert clean_needle in chunk, "Bug: needle was lost during chunk assembly!"
+    return chunk
 
 
 def multilingual_prompt(lang_name: str, domain: str, seed_num: int) -> str:
@@ -350,8 +439,9 @@ async def run_llm_synthesis(args: argparse.Namespace, rng: random.Random) -> tup
         jobs.append(("cause", i, DOMAINS[i % len(DOMAINS)]))
     for i in range(args.n_chunk_packets):
         jobs.append(("chunk", i, DOMAINS[i % len(DOMAINS)]))
+    for i in range(args.n_hindsight_fact_packets):
+        jobs.append(("hs_fact", i, DOMAINS[i % len(DOMAINS)]))
     for i in range(args.n_multiling_packets):
-        # Oversample Portuguese and Traditional Chinese (Belebele PT & ZH-TW columns!)
         if i % 5 == 0:
             lang_name, lang_code = MULTILINGUAL_SPECS[0]  # pt
         elif i % 5 == 1:
@@ -362,11 +452,15 @@ async def run_llm_synthesis(args: argparse.Namespace, rng: random.Random) -> tup
 
     print(
         f"[synth-ret] Launching {len(jobs)} packets to {args.llm_url} "
-        f"(cause={args.n_cause_packets}, chunk/temporal={args.n_chunk_packets}, multiling={args.n_multiling_packets})...",
+        f"(cause={args.n_cause_packets}, chunk/temporal={args.n_chunk_packets}, "
+        f"hindsight_facts={args.n_hindsight_fact_packets}, multiling={args.n_multiling_packets})...",
         flush=True,
     )
     t0 = time.time()
     done = ok = 0
+    # Defer chunk negative assembly until we have filler blocks across scenarios (no cyclic-rotation duplicates!)
+    pending_chunks: list[tuple[bool, int, str, str, list[str]]] = []
+    filler_bank: dict[bool, list[tuple[int, str]]] = {False: [], True: []}
 
     async with httpx.AsyncClient(timeout=120.0) as client:
         async def run_one(kind: str, idx: int, meta: Any):
@@ -375,6 +469,8 @@ async def run_llm_synthesis(args: argparse.Namespace, rng: random.Random) -> tup
                     pkt = await call_llm(client, args.llm_url, args.llm_model, cause_chain_prompt(meta, idx))
                 elif kind == "chunk":
                     pkt = await call_llm(client, args.llm_url, args.llm_model, temporal_and_chunk_prompt(meta, idx))
+                elif kind == "hs_fact":
+                    pkt = await call_llm(client, args.llm_url, args.llm_model, hindsight_facts_prompt(meta, idx))
                 else:
                     lang_name, _, dom = meta
                     pkt = await call_llm(client, args.llm_url, args.llm_model, multilingual_prompt(lang_name, dom, idx))
@@ -386,25 +482,24 @@ async def run_llm_synthesis(args: argparse.Namespace, rng: random.Random) -> tup
             done += 1
             if pkt is not None:
                 ok += 1
-                dest = val_out if is_val_id(f"ret_{kind}_{idx}", 0.12) else train_out
+                is_val = is_val_id(f"ret_{kind}_{idx}", 0.12)
+                dest = val_out if is_val else train_out
                 if kind == "cause":
                     q = str(pkt.get("query") or "").strip()
                     h1 = str(pkt.get("hop1_memory") or "").strip()
                     h2 = str(pkt.get("hop2_memory") or "").strip()
                     negs = [str(x).strip() for x in (pkt.get("hard_negatives") or []) if str(x).strip()]
                     if q and h1 and h2 and len(negs) >= 2:
-                        # Train BOTH hops to be retrieved for the symptom query!
+                        # Collapsed to ONE multi-gold row per scenario (eliminates 3-way duplicate-query collisions!)
                         dest.append({
-                            "id": f"cause_h1_{idx}", "task": "cause_chain",
-                            "query": q, "positive": h1, "negatives": negs[:4], "weight": 1.4,
-                        })
-                        dest.append({
-                            "id": f"cause_h2_{idx}", "task": "cause_chain",
-                            "query": q, "positive": h2, "negatives": negs[:4], "weight": 1.2,
-                        })
-                        dest.append({
-                            "id": f"cause_joint_{idx}", "task": "cause_chain",
-                            "query": q, "positive": f"{h1}\n{h2}", "negatives": negs[:4], "weight": 1.3,
+                            "id": f"cause_{idx}",
+                            "group_id": f"cause:{idx}",
+                            "task": "cause_chain",
+                            "query": q,
+                            "positive": h1,
+                            "positives": [h1, h2],
+                            "negatives": negs[:4],
+                            "weight": 1.0,
                         })
                 elif kind == "chunk":
                     qt = str(pkt.get("query_temporal") or "").strip()
@@ -412,32 +507,55 @@ async def run_llm_synthesis(args: argparse.Namespace, rng: random.Random) -> tup
                     tnegs = [str(x).strip() for x in (pkt.get("temporal_hard_negatives") or []) if str(x).strip()]
                     if qt and pt and len(tnegs) >= 2:
                         dest.append({
-                            "id": f"temporal_{idx}", "task": "temporal_memory",
-                            "query": qt, "positive": pt, "negatives": tnegs[:4], "weight": 1.25,
+                            "id": f"temporal_{idx}",
+                            "group_id": f"temporal:{idx}",
+                            "task": "temporal_memory",
+                            "query": qt,
+                            "positive": pt,
+                            "positives": [pt],
+                            "negatives": tnegs[:4],
+                            "weight": 1.0,
                         })
-                    dq = str(pkt.get("dialogue_query") or "").strip()
-                    needle = str(pkt.get("dialogue_needle_turns") or "").strip()
+                    cq = str(pkt.get("chunk_query") or pkt.get("dialogue_query") or "").strip()
+                    cneedle = str(pkt.get("chunk_needle_turns") or pkt.get("dialogue_needle_turns") or "").strip()
+                    tq = str(pkt.get("turn_query") or "").strip()
+                    tneedle = str(pkt.get("turn_needle") or "").strip()
                     fillers = [str(x).strip() for x in (pkt.get("dialogue_filler_blocks") or []) if str(x).strip()]
-                    if dq and needle and len(fillers) >= 3:
-                        # Build a ~2,500-3,500 char Hindsight-sized chunk with the needle buried at a random position!
-                        parts = fillers[:3]
-                        ins = rng.randint(0, len(parts))
-                        chunk_parts = parts[:ins] + [needle] + parts[ins:]
-                        pos_chunk = "\n\n".join(chunk_parts)[:3600]
-                        # Hard negative chunks: permutations of filler blocks without the needle
-                        neg_chunks = [
-                            "\n\n".join(fillers[k:] + fillers[:k])[:3600]
-                            for k in range(min(3, len(fillers)))
-                        ]
+                    if cq and cneedle and len(fillers) >= 3:
+                        pending_chunks.append((is_val, idx, cq, cneedle, fillers))
+                        for fb in fillers:
+                            filler_bank[is_val].append((idx, fb))
+                    # Only emit beam_turns when it has its OWN distinct query (never collides with beam_chunks!)
+                    if tq and tneedle and tq.lower() != cq.lower() and len(fillers) >= 3:
                         dest.append({
-                            "id": f"beam_chunk_{idx}", "task": "beam_chunks",
-                            "query": dq, "positive": pos_chunk, "negatives": neg_chunks, "weight": 1.35,
+                            "id": f"beam_turn_{idx}",
+                            "group_id": f"beam_turn:{idx}",
+                            "task": "beam_turns",
+                            "query": tq,
+                            "positive": tneedle,
+                            "positives": [tneedle],
+                            "negatives": fillers[:4],
+                            "weight": 1.0,
                         })
-                        # Also single-turn needle retrieval (matching BEAM 1M / 10M turn retrieval!)
-                        dest.append({
-                            "id": f"beam_turn_{idx}", "task": "beam_turns",
-                            "query": dq, "positive": needle, "negatives": fillers[:4], "weight": 1.2,
-                        })
+                elif kind == "hs_fact":
+                    items = pkt.get("items") or []
+                    for j, it in enumerate(items):
+                        if not isinstance(it, dict):
+                            continue
+                        q = str(it.get("query") or "").strip()
+                        pos = str(it.get("positive") or "").strip()
+                        negs = [str(x).strip() for x in (it.get("hard_negatives") or []) if str(x).strip()]
+                        if q and pos and len(negs) >= 2:
+                            dest.append({
+                                "id": f"hs_fact_{idx}_{j}",
+                                "group_id": f"hs_fact:{idx}:{j}",
+                                "task": "hindsight_facts",
+                                "query": q,
+                                "positive": pos,
+                                "positives": [pos],
+                                "negatives": negs[:4],
+                                "weight": 1.0,
+                            })
                 else:
                     _, lang_code, _ = meta
                     items = pkt.get("items") or []
@@ -450,14 +568,45 @@ async def run_llm_synthesis(args: argparse.Namespace, rng: random.Random) -> tup
                         if q and pos and len(negs) >= 2:
                             dest.append({
                                 "id": f"ml_{lang_code}_{idx}_{j}",
+                                "group_id": f"ml:{lang_code}:{idx}:{j}",
                                 "task": f"multilingual_{lang_code}",
-                                "query": q, "positive": pos, "negatives": negs[:3], "weight": 1.15,
+                                "query": q,
+                                "positive": pos,
+                                "positives": [pos],
+                                "negatives": negs[:4],
+                                "weight": 1.0,
                             })
             if done % 25 == 0 or done == len(jobs):
                 print(
                     f"  [synth-ret] {done}/{len(jobs)} ({ok} valid) -> train={len(train_out)}, val={len(val_out)} ({time.time()-t0:.0f}s)",
                     flush=True,
                 )
+
+    # Pass 2: assemble beam_chunks with guaranteed non-truncated needles and DISTINCT cross-scenario negative chunks
+    for is_val, idx, cq, cneedle, fillers in pending_chunks:
+        dest = val_out if is_val else train_out
+        pos_chunk = assemble_chunk_with_needle(cneedle, fillers[:3], max_chars=3600, rng=rng)
+        # First negative: same-domain filler blocks (without the needle)
+        neg_chunks = ["\n\n".join(fillers[:4])[:3600]]
+        # Remaining 3 negatives: distinct filler combinations drawn from OTHER scenarios in the same split
+        other_fillers = [fb for sc_idx, fb in filler_bank[is_val] if sc_idx != idx]
+        for k in range(3):
+            if len(other_fillers) >= 3:
+                # Mix 1 local filler (same domain/persona!) + 2 distinct cross-scenario fillers
+                chosen = [fillers[k % len(fillers)]] + rng.sample(other_fillers, k=2)
+                rng.shuffle(chosen)
+                neg_chunks.append("\n\n".join(chosen)[:3600])
+        dest.append({
+            "id": f"beam_chunk_{idx}",
+            "group_id": f"beam_chunk:{idx}",
+            "task": "beam_chunks",
+            "query": cq,
+            "positive": pos_chunk,
+            "positives": [pos_chunk],
+            "negatives": neg_chunks[:4],
+            "weight": 1.0,
+        })
+
     return train_out, val_out
 
 
@@ -466,11 +615,12 @@ def main() -> None:
     p.add_argument("--out-dir", required=True)
     p.add_argument("--llm-url", default="http://127.0.0.1:30000")
     p.add_argument("--llm-model", default="thinkingmachines/Inkling-2-Mini")
-    p.add_argument("--n-error-code", type=int, default=1200)
-    p.add_argument("--n-rare-surname", type=int, default=1000)
-    p.add_argument("--n-cause-packets", type=int, default=140)
-    p.add_argument("--n-chunk-packets", type=int, default=140)
-    p.add_argument("--n-multiling-packets", type=int, default=120)
+    p.add_argument("--n-error-code", type=int, default=300)
+    p.add_argument("--n-rare-surname", type=int, default=300)
+    p.add_argument("--n-cause-packets", type=int, default=200)
+    p.add_argument("--n-chunk-packets", type=int, default=200)
+    p.add_argument("--n-hindsight-fact-packets", type=int, default=200)
+    p.add_argument("--n-multiling-packets", type=int, default=0, help="English-first default=0 (opt-in if needed)")
     p.add_argument("--concurrency", type=int, default=4)
     p.add_argument("--seed", type=int, default=2026)
     args = p.parse_args()

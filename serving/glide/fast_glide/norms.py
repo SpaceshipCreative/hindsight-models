@@ -15,6 +15,14 @@ import triton.language as tl
 from triton.language.extra.cuda import libdevice
 
 
+from .quant_epilogue import (
+    fused_qwen35_rmsnorm_quant_fp8,
+    fused_qwen35_rmsnorm_quant_nvfp4,
+    fused_qwen35_residual_rmsnorm_quant_fp8,
+    fused_qwen35_residual_rmsnorm_quant_nvfp4,
+)
+
+
 @triton.jit
 def _qwen35_rmsnorm_fwd_kernel(
     X_ptr,
@@ -265,6 +273,9 @@ class FusedQwen35RMSNorm(torch.nn.Module):
         super().__init__()
         self.eps = float(orig_norm.eps)
         self.num_warps = int(num_warps)
+        self._quant_mode: str | None = None
+        self._quant_g_a: torch.Tensor | None = None
+        self._quant_write_bf16: bool = False
         # Keep original weight reference (native weights untouched) + pre-folded FP32 buffer
         self.weight = orig_norm.weight
         w_fp32 = (1.0 + orig_norm.weight.detach().float()).contiguous()
@@ -292,6 +303,50 @@ class FusedQwen35RMSNorm(torch.nn.Module):
             )
         r_out = residual + x
         return self.forward(r_out), (r_out if write_residual else None)
+
+    def forward_quant(self, x: torch.Tensor):
+        qmode = self._quant_mode
+        if qmode is not None and x.is_cuda and x.dtype == torch.bfloat16:
+            if qmode == "fp8":
+                q, s, y_bf16 = fused_qwen35_rmsnorm_quant_fp8(
+                    x, self.w_folded_fp32, self.eps,
+                    num_warps=self.num_warps, write_bf16=self._quant_write_bf16,
+                )
+            else:
+                q, s, y_bf16 = fused_qwen35_rmsnorm_quant_nvfp4(
+                    x, self.w_folded_fp32, self._quant_g_a, self.eps,
+                    num_warps=self.num_warps, write_bf16=self._quant_write_bf16,
+                )
+            if self._quant_write_bf16:
+                return ("_quant_dual", q, s, y_bf16)
+            return ("_quant", q, s, x.shape[:-1])
+        return self.forward(x)
+
+    def forward_residual_quant(
+        self,
+        x: torch.Tensor,
+        residual: torch.Tensor,
+        *,
+        write_residual: bool = True,
+    ):
+        qmode = self._quant_mode
+        if qmode is not None and x.is_cuda and x.dtype == torch.bfloat16 and residual.dtype == torch.bfloat16:
+            if qmode == "fp8":
+                q, s, r_out, y_bf16 = fused_qwen35_residual_rmsnorm_quant_fp8(
+                    x, residual, self.w_folded_fp32, self.eps,
+                    num_warps=self.num_warps, write_residual=write_residual,
+                    write_bf16=self._quant_write_bf16,
+                )
+            else:
+                q, s, r_out, y_bf16 = fused_qwen35_residual_rmsnorm_quant_nvfp4(
+                    x, residual, self.w_folded_fp32, self._quant_g_a, self.eps,
+                    num_warps=self.num_warps, write_residual=write_residual,
+                    write_bf16=self._quant_write_bf16,
+                )
+            if self._quant_write_bf16:
+                return ("_quant_dual", q, s, y_bf16), r_out
+            return ("_quant", q, s, x.shape[:-1]), r_out
+        return self.forward_residual(x, residual, write_residual=write_residual)
 
 
 class FusedQwen35RMSNormGated(torch.nn.Module):
@@ -420,7 +475,14 @@ def _make_fused_backbone_forward():
         layers = self.layers
         n_layers = len(layers)
         residual = hidden_states
-        normed = layers[0].input_layernorm(hidden_states)
+        has_varlen = getattr(self, "_varlen_ctx", None) is not None
+        l0 = layers[0]
+        if l0.input_layernorm._quant_mode is not None and (
+            l0.block_type != "linear_attention" or mask_lin is None or has_varlen
+        ):
+            normed = l0.input_layernorm.forward_quant(hidden_states)
+        else:
+            normed = l0.input_layernorm(hidden_states)
 
         for i in range(n_layers):
             layer = layers[i]
@@ -441,11 +503,20 @@ def _make_fused_backbone_forward():
                     **kwargs,
                 )
 
-            mlp_in, residual = layer.post_attention_layernorm.forward_residual(attn_out, residual)
+            if layer.post_attention_layernorm._quant_mode is not None:
+                mlp_in, residual = layer.post_attention_layernorm.forward_residual_quant(attn_out, residual)
+            else:
+                mlp_in, residual = layer.post_attention_layernorm.forward_residual(attn_out, residual)
             mlp_out = layer.mlp(mlp_in)
 
             if i + 1 < n_layers:
-                normed, residual = layers[i + 1].input_layernorm.forward_residual(mlp_out, residual)
+                nxt = layers[i + 1]
+                if nxt.input_layernorm._quant_mode is not None and (
+                    nxt.block_type != "linear_attention" or mask_lin is None or has_varlen
+                ):
+                    normed, residual = nxt.input_layernorm.forward_residual_quant(mlp_out, residual)
+                else:
+                    normed, residual = nxt.input_layernorm.forward_residual(mlp_out, residual)
             else:
                 hidden_states, _ = self.norm.forward_residual(mlp_out, residual, write_residual=False)
 
@@ -602,7 +673,14 @@ def _make_fused_backbone_forward_last_tokens():
         mask_lin = attention_mask.get("linear_attention")
 
         residual = hidden_states
-        normed = layers[0].input_layernorm(hidden_states)
+        has_varlen = getattr(self, "_varlen_ctx", None) is not None
+        l0 = layers[0]
+        if l0.input_layernorm._quant_mode is not None and (
+            l0.block_type != "linear_attention" or mask_lin is None or has_varlen
+        ):
+            normed = l0.input_layernorm.forward_quant(hidden_states)
+        else:
+            normed = l0.input_layernorm(hidden_states)
 
         for i in range(n_layers - 1):
             layer = layers[i]
@@ -623,9 +701,19 @@ def _make_fused_backbone_forward_last_tokens():
                     **kwargs,
                 )
 
-            mlp_in, residual = layer.post_attention_layernorm.forward_residual(attn_out, residual)
+            if layer.post_attention_layernorm._quant_mode is not None:
+                mlp_in, residual = layer.post_attention_layernorm.forward_residual_quant(attn_out, residual)
+            else:
+                mlp_in, residual = layer.post_attention_layernorm.forward_residual(attn_out, residual)
             mlp_out = layer.mlp(mlp_in)
-            normed, residual = layers[i + 1].input_layernorm.forward_residual(mlp_out, residual)
+
+            nxt = layers[i + 1]
+            if nxt.input_layernorm._quant_mode is not None and (
+                nxt.block_type != "linear_attention" or mask_lin is None or has_varlen
+            ):
+                normed, residual = nxt.input_layernorm.forward_residual_quant(mlp_out, residual)
+            else:
+                normed, residual = nxt.input_layernorm.forward_residual(mlp_out, residual)
 
         return _run_last_full_attn_pruned(
             last_layer, self, normed, residual, position_embeddings, mask_full, last_idx

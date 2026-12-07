@@ -1,0 +1,83 @@
+{
+  "backend": "hf_mxbai",
+  "backend_name": "hf_mxbai:mxbai-rerank-large-v2-hindsight-v1",
+  "model": "/workspace/models/mxbai-rerank-large-v2-hindsight-v1",
+  "adapter_dir": null,
+  "wise_alpha": null,
+  "platt_mean": null,
+  "platt_sigma": null,
+  "unshaped": {},
+  "shaped": {
+    "hindsight_eval": {
+      "suite": "hindsight_eval",
+      "task": "public_hindsight_eval_benchmark_rrf_top50",
+      "classification": "shaped",
+      "queries": 182,
+      "pool_recall_ceiling": 99.22,
+      "rerankable_headroom_r10": 3.16,
+      "ndcg_at_10": 73.57,
+      "mrr_at_10": 68.67,
+      "recall_at_1": 28.02,
+      "recall_at_5": 85.12,
+      "recall_at_10": 96.06,
+      "recall_at_10_any": 98.9,
+      "short_doc_ndcg10": 73.57,
+      "long_doc_ndcg10": null,
+      "score_distribution": {
+        "positives": {
+          "n": 351,
+          "mean": 0.9107,
+          "p10": 0.6792,
+          "p50": 0.9868,
+          "p90": 0.9973
+        },
+        "negatives": {
+          "n": 8749,
+          "mean": 0.1869,
+          "p10": 0.0002,
+          "p50": 0.0132,
+          "p90": 0.8176
+        }
+      },
+      "latency_ms": {
+        "p50": 172.3,
+        "p95": 188.4
+      },
+      "elapsed_s": 32.2,
+      "by_category": {
+        "causal": {
+          "queries": 31,
+          "pool_recall_ceiling": 100.0,
+          "ndcg_at_10": 75.62,
+          "recall_at_10": 100.0
+        },
+        "current_state": {
+          "queries": 48,
+          "pool_recall_ceiling": 99.31,
+          "ndcg_at_10": 71.31,
+          "recall_at_10": 93.58
+        },
+        "entity_exact": {
+          "queries": 31,
+          "pool_recall_ceiling": 98.92,
+          "ndcg_at_10": 75.21,
+          "recall_at_10": 97.85
+        },
+        "observation": {
+          "queries": 42,
+          "pool_recall_ceiling": 98.21,
+          "ndcg_at_10": 80.02,
+          "recall_at_10": 95.83
+        },
+        "temporal": {
+          "queries": 30,
+          "pool_recall_ceiling": 100.0,
+          "ndcg_at_10": 64.33,
+          "recall_at_10": 94.44
+        }
+      }
+    }
+  },
+  "hs_rerank_1_card_check": {},
+  "per_query_file": "/workspace/results/a2a_full_v1_a050_hindsight_boost_default_per_query.jsonl"
+}

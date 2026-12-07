@@ -1,0 +1,211 @@
+{
+  "model": "/home/ubuntu/models/harrier_v2_sweep/v2a_ep1_a1_0",
+  "backend": "st",
+  "tei_url": null,
+  "mode": "unprefixed",
+  "query_prompt_default": "",
+  "max_seq_length": 8192,
+  "english_only": false,
+  "nanobeir": 64.6,
+  "nanobeir_detail": {
+    "NanoArguAnaRetrieval": 60.71,
+    "NanoClimateFeverRetrieval": 32.0,
+    "NanoDBPediaRetrieval": 63.12,
+    "NanoFEVERRetrieval": 93.28,
+    "NanoFiQA2018Retrieval": 58.53,
+    "NanoHotpotQARetrieval": 84.43,
+    "NanoMSMARCORetrieval": 63.44,
+    "NanoNFCorpusRetrieval": 34.61,
+    "NanoNQRetrieval": 71.7,
+    "NanoQuoraRetrieval": 95.83,
+    "NanoSCIDOCSRetrieval": 49.58,
+    "NanoSciFactRetrieval": 78.74,
+    "NanoTouche2020Retrieval": 53.7
+  },
+  "scidocs_diag": {
+    "n_queries": 1000,
+    "n_corpus": 25657,
+    "corpus_empty_abstract_pct": 1.34,
+    "ndcg_at_10": 25.23,
+    "unique_docs_in_top10": 7563,
+    "unique_docs_in_top1": 957,
+    "top10_slots_empty_abstract_pct": 0.4,
+    "top5_hubs_share_of_top10_slots_pct": 0.33,
+    "top_hubs": [
+      {
+        "doc_id": "02d17701dd346311197c3f1553ae9e0d6376fd43",
+        "top10_hits": 7,
+        "pct_of_queries": 0.7,
+        "top1_hits": 0,
+        "char_len": 1107,
+        "empty_abstract": false,
+        "preview": "Return of Frustratingly Easy Domain Adaptation Unlike human learning, machine learning often fails to handle changes bet"
+      },
+      {
+        "doc_id": "085fb3acabcbf80ef1bf47daec50d246475b072b",
+        "top10_hits": 7,
+        "pct_of_queries": 0.7,
+        "top1_hits": 0,
+        "char_len": 1516,
+        "empty_abstract": false,
+        "preview": "Infinite-Horizon Policy-Gradient Estimation Gradient-based approaches to direct policy search in reinf orcement learning"
+      },
+      {
+        "doc_id": "66c54b8ba52a6eae6727354dedaacbab1dd5a8ea",
+        "top10_hits": 7,
+        "pct_of_queries": 0.7,
+        "top1_hits": 2,
+        "char_len": 1140,
+        "empty_abstract": false,
+        "preview": "Open-Domain Neural Dialogue Systems Until recently, the goal of developing opendomain dialogue systems that not only emu"
+      },
+      {
+        "doc_id": "ad5974c04b316f4f379191e4dbea836fd766f47c",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 3,
+        "char_len": 584,
+        "empty_abstract": false,
+        "preview": "Large Language Models in Machine Translation This paper reports on the benefits of largescale statistical language model"
+      },
+      {
+        "doc_id": "1f6ba0782862ec12a5ec6d7fb608523d55b0c6ba",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 715,
+        "empty_abstract": false,
+        "preview": "Convolutional Neural Networks for Sentence Classification We report on a series of experiments with convolutional neural"
+      },
+      {
+        "doc_id": "6640f4e4beae786f301928d82a9f8eb037aa6935",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 917,
+        "empty_abstract": false,
+        "preview": "Learning Continuous Control Policies by Stochastic Value Gradients We present a unified framework for learning continuou"
+      },
+      {
+        "doc_id": "4828a00f623651a9780b945980530fb6b3cb199a",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 0,
+        "char_len": 1313,
+        "empty_abstract": false,
+        "preview": "Adversarial Machine Learning at Scale Adversarial examples are malicious inputs designed to fool machine learning models"
+      },
+      {
+        "doc_id": "2e847b956b51a80827d96d10833ea9a46b845b5c",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 1,
+        "char_len": 472,
+        "empty_abstract": false,
+        "preview": "A Fully Projective Formulation to Improve the Accuracy of Lowe's Pose-Estimation Algorithm Both the original version of "
+      },
+      {
+        "doc_id": "aa8186266a8b0363febc509eafc4d291b4c3e71a",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 0,
+        "char_len": 1423,
+        "empty_abstract": false,
+        "preview": "Representation Learning of Large-Scale Knowledge Graphs via Entity Feature Combinations Knowledge graphs are typical lar"
+      },
+      {
+        "doc_id": "96acb1c882ad655c6b8459c2cd331803801446ca",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 1,
+        "char_len": 1257,
+        "empty_abstract": false,
+        "preview": "Representation Learning of Knowledge Graphs with Entity Descriptions Representation learning (RL) of knowledge graphs ai"
+      },
+      {
+        "doc_id": "2b877d697fb8ba947fe3f964824098c25636fa0e",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 0,
+        "char_len": 1913,
+        "empty_abstract": false,
+        "preview": "CANTINA+: A Feature-Rich Machine Learning Framework for Detecting Phishing Web Sites Phishing is a plague in cyberspace."
+      },
+      {
+        "doc_id": "1005645c05585c2042e3410daeed638b55e2474d",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 1,
+        "char_len": 878,
+        "empty_abstract": false,
+        "preview": "A Scalable Hierarchical Distributed Language Model Neural probabilistic language models (NPLMs) have been shown to be co"
+      },
+      {
+        "doc_id": "777896b0f4cb6d2823e15a9265b890c0db9b6de5",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 0,
+        "char_len": 868,
+        "empty_abstract": false,
+        "preview": "Comprehensive learning particle swarm optimizer for global optimization of multimodal functions This paper presents a va"
+      },
+      {
+        "doc_id": "b0f16acfa4efce9c24100ec330b82fb8a28feeec",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 0,
+        "char_len": 1352,
+        "empty_abstract": false,
+        "preview": "Reinforcement Learning in Continuous State and Action Spaces Many traditional reinforcement-learning algorithms have bee"
+      },
+      {
+        "doc_id": "1d3ddcefe4d5fefca04fe730ca73312e2c588b3b",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 2,
+        "char_len": 1173,
+        "empty_abstract": false,
+        "preview": "A comparative analysis of machine learning techniques for student retention management Student retention is an essential"
+      }
+    ],
+    "cosine_calibration": {
+      "positive_max": {
+        "n": 1000,
+        "mean": 0.6979,
+        "std": 0.084,
+        "p10": 0.5917,
+        "p50": 0.7072,
+        "p90": 0.7955,
+        "p95": 0.8145,
+        "p99": 0.8464,
+        "frac_ge_030": 1.0,
+        "frac_ge_070": 0.537
+      },
+      "top1_retrieved": {
+        "n": 1000,
+        "mean": 0.7503,
+        "std": 0.0537,
+        "p10": 0.6864,
+        "p50": 0.7513,
+        "p90": 0.8158,
+        "p95": 0.8304,
+        "p99": 0.8613,
+        "frac_ge_030": 1.0,
+        "frac_ge_070": 0.849
+      },
+      "random_corpus": {
+        "n": 10000,
+        "mean": 0.2716,
+        "std": 0.0959,
+        "p10": 0.1605,
+        "p50": 0.2579,
+        "p90": 0.402,
+        "p95": 0.4483,
+        "p99": 0.5482,
+        "frac_ge_030": 0.3391,
+        "frac_ge_070": 0.0003
+      }
+    },
+    "elapsed_s": 220.6
+  }
+}

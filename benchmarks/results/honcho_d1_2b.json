@@ -1,0 +1,29 @@
+{
+  "benchmark": "Honcho_MultiPeer_HeldOut_v1",
+  "endpoint": "http://127.0.0.1:8041/v1/systemone",
+  "model": "glide-2b",
+  "n_cases": 160,
+  "honcho_4area_mean": 90.6,
+  "peer_attribution_acc": 87.5,
+  "peer_attribution_by_class": {
+    "speaker_durable": 100.0,
+    "addressee_durable": 62.5,
+    "third_party_or_project": 87.5,
+    "relationship_dynamic": 87.5,
+    "ephemeral_chatter": 100.0
+  },
+  "dream_verify_exact_acc": 85.0,
+  "dream_verify_hallucination_guard_recall": 100.0,
+  "dream_verify_supported_recall": 100.0,
+  "dream_verify_ordinal_mae": 0.204,
+  "peer_card_impact_acc": 92.5,
+  "peer_card_new_facts_caught": 85.0,
+  "peer_card_refreshes_skipped": 100.0,
+  "dialectic_mean_acc": 97.5,
+  "dialectic_rank_acc": 95.0,
+  "dialectic_sufficiency_acc": 100.0,
+  "calibration_brier": 0.1356,
+  "calibration_ece_pct": 8.92,
+  "choice_symmetry_flip_rate_pct": 4.0,
+  "choice_symmetry_pairs": 100
+}

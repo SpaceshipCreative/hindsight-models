@@ -1,0 +1,211 @@
+{
+  "model": "/home/ubuntu/models/microsoft/harrier-oss-v1-0.6b",
+  "backend": "st",
+  "tei_url": null,
+  "mode": "web_search_query",
+  "query_prompt_default": "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: ",
+  "max_seq_length": 8192,
+  "english_only": false,
+  "nanobeir": 66.3,
+  "nanobeir_detail": {
+    "NanoArguAnaRetrieval": 65.75,
+    "NanoClimateFeverRetrieval": 30.94,
+    "NanoDBPediaRetrieval": 67.3,
+    "NanoFEVERRetrieval": 91.72,
+    "NanoFiQA2018Retrieval": 58.97,
+    "NanoHotpotQARetrieval": 86.68,
+    "NanoMSMARCORetrieval": 69.36,
+    "NanoNFCorpusRetrieval": 36.06,
+    "NanoNQRetrieval": 71.18,
+    "NanoQuoraRetrieval": 94.57,
+    "NanoSCIDOCSRetrieval": 48.47,
+    "NanoSciFactRetrieval": 82.59,
+    "NanoTouche2020Retrieval": 57.96
+  },
+  "scidocs_diag": {
+    "n_queries": 1000,
+    "n_corpus": 25657,
+    "corpus_empty_abstract_pct": 1.34,
+    "ndcg_at_10": 23.21,
+    "unique_docs_in_top10": 7495,
+    "unique_docs_in_top1": 969,
+    "top10_slots_empty_abstract_pct": 0.07,
+    "top5_hubs_share_of_top10_slots_pct": 0.32,
+    "top_hubs": [
+      {
+        "doc_id": "2c0005665472b687cca2d1b527ad3b0254e905c0",
+        "top10_hits": 7,
+        "pct_of_queries": 0.7,
+        "top1_hits": 0,
+        "char_len": 786,
+        "empty_abstract": false,
+        "preview": "Predicting defect-prone software modules using support vector machines Effective prediction of defect-prone software mod"
+      },
+      {
+        "doc_id": "1967ad3ac8a598adc6929e9e6b9682734f789427",
+        "top10_hits": 7,
+        "pct_of_queries": 0.7,
+        "top1_hits": 1,
+        "char_len": 757,
+        "empty_abstract": false,
+        "preview": "Hierarchical Attention Networks for Document Classification We propose a hierarchical attention network for document cla"
+      },
+      {
+        "doc_id": "2b329183e93cb8c1c20c911c765d9a94f34b5ed5",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 1,
+        "char_len": 1010,
+        "empty_abstract": false,
+        "preview": "Generative Adversarial Networks We propose a new framework for estimating generative models via an adversarial process, "
+      },
+      {
+        "doc_id": "22ca497e24466737981f9ca1690d6c712b7e1276",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 660,
+        "empty_abstract": false,
+        "preview": "Reinforcement Learning for Spoken Dialogue Systems Recently, a number of authors have proposed treating dialog ue system"
+      },
+      {
+        "doc_id": "cc5c84c1c876092e6506040cde7d2a5b9e9065ff",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 1,
+        "char_len": 1271,
+        "empty_abstract": false,
+        "preview": "A comparative analysis of techniques for predicting academic performance This paper compares the accuracy of decision tr"
+      },
+      {
+        "doc_id": "7ffa7a36e5414a0f2b16b1d8f93442ab15e2235d",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 1,
+        "char_len": 506,
+        "empty_abstract": false,
+        "preview": "The CMU Pose, Illumination, and Expression Database In the Fall of 2000 we collected a database of over 40,000 facial im"
+      },
+      {
+        "doc_id": "ae18f67c10a5d4da91f128ec7a6cf7c784122cd5",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 739,
+        "empty_abstract": false,
+        "preview": "Deep Recurrent Neural Networks for Acoustic Modelling We present a novel deep Recurrent Neural Network (RNN) model for a"
+      },
+      {
+        "doc_id": "eacba5e8fbafb1302866c0860fc260a2bdfff232",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 0,
+        "char_len": 1810,
+        "empty_abstract": false,
+        "preview": "VOS-GAN: Adversarial Learning of Visual-Temporal Dynamics for Unsupervised Dense Prediction in Videos Recent GAN-based v"
+      },
+      {
+        "doc_id": "0e3b17c933dcd8c8cb48ed6d23f358b94d1fda60",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 1,
+        "char_len": 1400,
+        "empty_abstract": false,
+        "preview": "A Graph-based System for Network-vulnerability Analysis This paper presents a graph-based approach to network vulnerabil"
+      },
+      {
+        "doc_id": "3100d6b90ca7385e09c6b59478fc817f314492a4",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 0,
+        "char_len": 658,
+        "empty_abstract": false,
+        "preview": "Studying Online Social Networks What is Social Network Analysis? The Social Network Approach Units of Analysis Relations"
+      },
+      {
+        "doc_id": "3842ee1e0fdfeff936b5c49973ff21adfaaf3929",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 0,
+        "char_len": 1534,
+        "empty_abstract": false,
+        "preview": "Adversarial Discriminative Domain Adaptation Adversarial learning methods are a promising approach to training robust de"
+      },
+      {
+        "doc_id": "4e85503ef0e1559bc197bd9de0625b3792dcaa9b",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 0,
+        "char_len": 702,
+        "empty_abstract": false,
+        "preview": "NetSTAT: A Network-Based Intrusion Detection Approach Network-based attacks have become common and sophisticated. For th"
+      },
+      {
+        "doc_id": "680cbbc88d537bd6f5a68701b1bb0080a77faa00",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 1,
+        "char_len": 857,
+        "empty_abstract": false,
+        "preview": "Accelerating Stochastic Gradient Descent using Predictive Variance Reduction Stochastic gradient descent is popular for "
+      },
+      {
+        "doc_id": "0d15202f2de79a5cdc4ba1ff005c3aef27aea2b0",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 1,
+        "char_len": 1092,
+        "empty_abstract": false,
+        "preview": "Variance Reduction for Stochastic Gradient Optimization Stochastic gradient optimization is a class of widely used algor"
+      },
+      {
+        "doc_id": "e182225eb0c1e90f09cc3a0f69abb7ac0e9b3dba",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 1,
+        "char_len": 697,
+        "empty_abstract": false,
+        "preview": "Pfinder: Real-Time Tracking of the Human Body Pfinder is a real-time system for tracking people and interpreting their b"
+      }
+    ],
+    "cosine_calibration": {
+      "positive_max": {
+        "n": 1000,
+        "mean": 0.6352,
+        "std": 0.062,
+        "p10": 0.5571,
+        "p50": 0.6365,
+        "p90": 0.7126,
+        "p95": 0.7339,
+        "p99": 0.7648,
+        "frac_ge_030": 1.0,
+        "frac_ge_070": 0.148
+      },
+      "top1_retrieved": {
+        "n": 1000,
+        "mean": 0.6783,
+        "std": 0.0442,
+        "p10": 0.6247,
+        "p50": 0.6787,
+        "p90": 0.7327,
+        "p95": 0.7484,
+        "p99": 0.7867,
+        "frac_ge_030": 1.0,
+        "frac_ge_070": 0.296
+      },
+      "random_corpus": {
+        "n": 10000,
+        "mean": 0.4033,
+        "std": 0.0538,
+        "p10": 0.3369,
+        "p50": 0.4006,
+        "p90": 0.4732,
+        "p95": 0.4961,
+        "p99": 0.5429,
+        "frac_ge_030": 0.982,
+        "frac_ge_070": 0.0
+      }
+    },
+    "elapsed_s": 222.4
+  }
+}

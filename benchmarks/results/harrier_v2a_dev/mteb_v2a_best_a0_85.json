@@ -1,0 +1,211 @@
+{
+  "model": "/home/ubuntu/models/harrier_v2_sweep/v2a_best_a0_85",
+  "backend": "st",
+  "tei_url": null,
+  "mode": "unprefixed",
+  "query_prompt_default": "",
+  "max_seq_length": 8192,
+  "english_only": false,
+  "nanobeir": 65.2,
+  "nanobeir_detail": {
+    "NanoArguAnaRetrieval": 61.36,
+    "NanoClimateFeverRetrieval": 32.8,
+    "NanoDBPediaRetrieval": 62.58,
+    "NanoFEVERRetrieval": 93.12,
+    "NanoFiQA2018Retrieval": 60.07,
+    "NanoHotpotQARetrieval": 86.28,
+    "NanoMSMARCORetrieval": 63.22,
+    "NanoNFCorpusRetrieval": 34.15,
+    "NanoNQRetrieval": 74.76,
+    "NanoQuoraRetrieval": 94.99,
+    "NanoSCIDOCSRetrieval": 49.59,
+    "NanoSciFactRetrieval": 80.04,
+    "NanoTouche2020Retrieval": 54.09
+  },
+  "scidocs_diag": {
+    "n_queries": 1000,
+    "n_corpus": 25657,
+    "corpus_empty_abstract_pct": 1.34,
+    "ndcg_at_10": 25.34,
+    "unique_docs_in_top10": 7482,
+    "unique_docs_in_top1": 955,
+    "top10_slots_empty_abstract_pct": 0.45,
+    "top5_hubs_share_of_top10_slots_pct": 0.31,
+    "top_hubs": [
+      {
+        "doc_id": "66c54b8ba52a6eae6727354dedaacbab1dd5a8ea",
+        "top10_hits": 7,
+        "pct_of_queries": 0.7,
+        "top1_hits": 2,
+        "char_len": 1140,
+        "empty_abstract": false,
+        "preview": "Open-Domain Neural Dialogue Systems Until recently, the goal of developing opendomain dialogue systems that not only emu"
+      },
+      {
+        "doc_id": "02d17701dd346311197c3f1553ae9e0d6376fd43",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 1107,
+        "empty_abstract": false,
+        "preview": "Return of Frustratingly Easy Domain Adaptation Unlike human learning, machine learning often fails to handle changes bet"
+      },
+      {
+        "doc_id": "085fb3acabcbf80ef1bf47daec50d246475b072b",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 1516,
+        "empty_abstract": false,
+        "preview": "Infinite-Horizon Policy-Gradient Estimation Gradient-based approaches to direct policy search in reinf orcement learning"
+      },
+      {
+        "doc_id": "ad5974c04b316f4f379191e4dbea836fd766f47c",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 3,
+        "char_len": 584,
+        "empty_abstract": false,
+        "preview": "Large Language Models in Machine Translation This paper reports on the benefits of largescale statistical language model"
+      },
+      {
+        "doc_id": "1f6ba0782862ec12a5ec6d7fb608523d55b0c6ba",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 715,
+        "empty_abstract": false,
+        "preview": "Convolutional Neural Networks for Sentence Classification We report on a series of experiments with convolutional neural"
+      },
+      {
+        "doc_id": "b0f16acfa4efce9c24100ec330b82fb8a28feeec",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 1352,
+        "empty_abstract": false,
+        "preview": "Reinforcement Learning in Continuous State and Action Spaces Many traditional reinforcement-learning algorithms have bee"
+      },
+      {
+        "doc_id": "6640f4e4beae786f301928d82a9f8eb037aa6935",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 917,
+        "empty_abstract": false,
+        "preview": "Learning Continuous Control Policies by Stochastic Value Gradients We present a unified framework for learning continuou"
+      },
+      {
+        "doc_id": "23a317ae53e70094e849f836f9ec21e025903073",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 1,
+        "char_len": 961,
+        "empty_abstract": false,
+        "preview": "Rethinking Visualization: A High-Level Taxonomy We present the novel high-level visualization taxonomy. Our taxonomy cla"
+      },
+      {
+        "doc_id": "28312c3a47c1be3a67365700744d3d6665b86f22",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 1507,
+        "empty_abstract": false,
+        "preview": "Face recognition: A literature survey As one of the most successful applications of image analysis and understanding, fa"
+      },
+      {
+        "doc_id": "6e61af5ed38439b722d7f8e92a1ddb32430a2ee4",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 0,
+        "char_len": 295,
+        "empty_abstract": false,
+        "preview": "Sentiment Predictability for Stocks In this work, we present our findings and experiments for stock-market prediction us"
+      },
+      {
+        "doc_id": "4828a00f623651a9780b945980530fb6b3cb199a",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 0,
+        "char_len": 1313,
+        "empty_abstract": false,
+        "preview": "Adversarial Machine Learning at Scale Adversarial examples are malicious inputs designed to fool machine learning models"
+      },
+      {
+        "doc_id": "35734e8724559fb0d494e5cba6a28ad7a3d5dd4d",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 0,
+        "char_len": 992,
+        "empty_abstract": false,
+        "preview": "Explaining and Harnessing Adversarial Examples Several machine learning models, including neural networks, consistently "
+      },
+      {
+        "doc_id": "49e77b981a0813460e2da2760ff72c522ae49871",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 0,
+        "char_len": 1266,
+        "empty_abstract": false,
+        "preview": "The Limitations of Deep Learning in Adversarial Settings Deep learning takes advantage of large datasets and computation"
+      },
+      {
+        "doc_id": "2e847b956b51a80827d96d10833ea9a46b845b5c",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 1,
+        "char_len": 472,
+        "empty_abstract": false,
+        "preview": "A Fully Projective Formulation to Improve the Accuracy of Lowe's Pose-Estimation Algorithm Both the original version of "
+      },
+      {
+        "doc_id": "13880d8bbfed80ab74e0a757292519a71230a93a",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 0,
+        "char_len": 530,
+        "empty_abstract": false,
+        "preview": "OpenNMT: Open-source Toolkit for Neural Machine Translation We describe an open-source toolkit for neural machine transl"
+      }
+    ],
+    "cosine_calibration": {
+      "positive_max": {
+        "n": 1000,
+        "mean": 0.698,
+        "std": 0.0811,
+        "p10": 0.5952,
+        "p50": 0.7061,
+        "p90": 0.7923,
+        "p95": 0.8102,
+        "p99": 0.8378,
+        "frac_ge_030": 1.0,
+        "frac_ge_070": 0.531
+      },
+      "top1_retrieved": {
+        "n": 1000,
+        "mean": 0.749,
+        "std": 0.0516,
+        "p10": 0.6879,
+        "p50": 0.7513,
+        "p90": 0.8128,
+        "p95": 0.8289,
+        "p99": 0.8576,
+        "frac_ge_030": 1.0,
+        "frac_ge_070": 0.851
+      },
+      "random_corpus": {
+        "n": 10000,
+        "mean": 0.2844,
+        "std": 0.0913,
+        "p10": 0.1789,
+        "p50": 0.2719,
+        "p90": 0.4072,
+        "p95": 0.4523,
+        "p99": 0.5495,
+        "frac_ge_030": 0.3786,
+        "frac_ge_070": 0.0003
+      }
+    },
+    "elapsed_s": 220.5
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "backend": "hf_mxbai",
+  "backend_name": "hf_mxbai:mxbai-rerank-large-v2-hindsight-v1",
+  "model": "/workspace/models/mxbai-rerank-large-v2-hindsight-v1",
+  "adapter_dir": null,
+  "wise_alpha": null,
+  "platt_mean": null,
+  "platt_sigma": null,
+  "unshaped": {},
+  "shaped": {
+    "longmemeval": {
+      "suite": "longmemeval",
+      "task": "lmeb_longmemeval_harrier_v1_dense_top50",
+      "classification": "shaped",
+      "queries": 500,
+      "pool_recall_ceiling": 97.47,
+      "rerankable_headroom_r10": 2.35,
+      "ndcg_at_10": 90.18,
+      "mrr_at_10": 91.5,
+      "recall_at_1": 55.28,
+      "recall_at_5": 90.99,
+      "recall_at_10": 95.12,
+      "recall_at_10_any": 98.4,
+      "short_doc_ndcg10": 90.27,
+      "long_doc_ndcg10": 89.76,
+      "score_distribution": {
+        "positives": {
+          "n": 922,
+          "mean": 0.7376,
+          "p10": 0.2568,
+          "p50": 0.8706,
+          "p90": 0.9893
+        },
+        "negatives": {
+          "n": 24078,
+          "mean": 0.042,
+          "p10": 0.0002,
+          "p50": 0.0056,
+          "p90": 0.1009
+        }
+      },
+      "latency_ms": {
+        "p50": 485.2,
+        "p95": 692.2
+      },
+      "elapsed_s": 258.0,
+      "by_category": {
+        "knowledge_update": {
+          "queries": 78,
+          "pool_recall_ceiling": 99.36,
+          "ndcg_at_10": 98.3,
+          "recall_at_10": 99.36
+        },
+        "multi_session": {
+          "queries": 133,
+          "pool_recall_ceiling": 96.99,
+          "ndcg_at_10": 88.76,
+          "recall_at_10": 93.12
+        },
+        "single_session_assistant": {
+          "queries": 56,
+          "pool_recall_ceiling": 98.21,
+          "ndcg_at_10": 90.99,
+          "recall_at_10": 96.43
+        },
+        "single_session_preference": {
+          "queries": 30,
+          "pool_recall_ceiling": 96.67,
+          "ndcg_at_10": 73.76,
+          "recall_at_10": 93.33
+        },
+        "single_session_user": {
+          "queries": 70,
+          "pool_recall_ceiling": 98.57,
+          "ndcg_at_10": 95.09,
+          "recall_at_10": 97.14
+        },
+        "temporal_reasoning": {
+          "queries": 133,
+          "pool_recall_ceiling": 96.12,
+          "ndcg_at_10": 87.61,
+          "recall_at_10": 93.43
+        }
+      }
+    }
+  },
+  "hs_rerank_1_card_check": {},
+  "per_query_file": "/workspace/results/final_quarantine_mxbai_hindsight_v1_longmemeval_per_query.jsonl"
+}

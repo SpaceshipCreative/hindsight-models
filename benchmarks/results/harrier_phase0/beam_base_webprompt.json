@@ -1,0 +1,107 @@
+{
+  "model": "/home/ubuntu/models/microsoft/harrier-oss-v1-0.6b",
+  "mode": "web_search_query",
+  "query_prompt": "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: ",
+  "max_seq_length": 32768,
+  "tei_url": null,
+  "pooling_mode": "lasttoken",
+  "beam_100k_chunks": {
+    "questions": 355,
+    "recall_at_1": 38.9,
+    "recall_at_10": 78.9,
+    "recall_at_50": 95.8,
+    "recall_at_100": 98.6,
+    "cosine_calibration": {
+      "positive_max": {
+        "n": 355,
+        "mean": 0.6087,
+        "std": 0.0817,
+        "p10": 0.5106,
+        "p50": 0.6117,
+        "p90": 0.7084,
+        "p95": 0.7342,
+        "p99": 0.7676,
+        "frac_ge_030": 0.9972,
+        "frac_ge_070": 0.1296
+      },
+      "random_non_gold": {
+        "n": 3550,
+        "mean": 0.4396,
+        "std": 0.0856,
+        "p10": 0.3219,
+        "p50": 0.4446,
+        "p90": 0.5469,
+        "p95": 0.5743,
+        "p99": 0.6264,
+        "frac_ge_030": 0.938,
+        "frac_ge_070": 0.0003
+      }
+    }
+  },
+  "beam_1m_chunks": {
+    "questions": 625,
+    "recall_at_1": 34.2,
+    "recall_at_10": 70.7,
+    "recall_at_50": 89.0,
+    "recall_at_100": 93.6,
+    "cosine_calibration": {
+      "positive_max": {
+        "n": 625,
+        "mean": 0.6257,
+        "std": 0.077,
+        "p10": 0.5231,
+        "p50": 0.6329,
+        "p90": 0.7131,
+        "p95": 0.7447,
+        "p99": 0.7768,
+        "frac_ge_030": 1.0,
+        "frac_ge_070": 0.1552
+      },
+      "random_non_gold": {
+        "n": 6250,
+        "mean": 0.4196,
+        "std": 0.0814,
+        "p10": 0.313,
+        "p50": 0.4211,
+        "p90": 0.5217,
+        "p95": 0.5524,
+        "p99": 0.61,
+        "frac_ge_030": 0.924,
+        "frac_ge_070": 0.0002
+      }
+    }
+  },
+  "beam_1m_turns": {
+    "questions": 625,
+    "recall_at_1": 36.6,
+    "recall_at_10": 72.5,
+    "recall_at_50": 90.6,
+    "recall_at_100": 94.7,
+    "cosine_calibration": {
+      "positive_max": {
+        "n": 625,
+        "mean": 0.6323,
+        "std": 0.0757,
+        "p10": 0.5344,
+        "p50": 0.6408,
+        "p90": 0.7269,
+        "p95": 0.7493,
+        "p99": 0.781,
+        "frac_ge_030": 1.0,
+        "frac_ge_070": 0.1792
+      },
+      "random_non_gold": {
+        "n": 6250,
+        "mean": 0.4193,
+        "std": 0.0813,
+        "p10": 0.3126,
+        "p50": 0.4213,
+        "p90": 0.5211,
+        "p95": 0.5486,
+        "p99": 0.6108,
+        "frac_ge_030": 0.9232,
+        "frac_ge_070": 0.0002
+      }
+    }
+  }
+}

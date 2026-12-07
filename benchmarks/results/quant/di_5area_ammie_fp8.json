@@ -1,0 +1,97 @@
+{
+  "endpoint": "http://127.0.0.1:8019",
+  "weighted_di_skill": 73.8,
+  "weighted_di_raw": 81.66,
+  "areas": {
+    "knowledge": {
+      "weight": 0.258494,
+      "skill": 58.06,
+      "raw": 69.88,
+      "benchmarks": {
+        "MMLU-Pro": {
+          "raw": 48.5,
+          "skill": 41.9,
+          "n": 200
+        },
+        "CRUXEval": {
+          "raw": 89.5,
+          "skill": 86.0,
+          "n": 200
+        },
+        "GSM8K": {
+          "raw": 68.0,
+          "skill": 57.33,
+          "n": 200
+        },
+        "WinoGrande": {
+          "raw": 73.5,
+          "skill": 47.0,
+          "n": 200
+        }
+      }
+    },
+    "language": {
+      "weight": 0.258494,
+      "skill": 63.25,
+      "raw": 77.0,
+      "benchmarks": {
+        "ANLI_r2": {
+          "raw": 58.5,
+          "skill": 37.75,
+          "n": 200
+        },
+        "HellaSwag": {
+          "raw": 89.5,
+          "skill": 86.0,
+          "n": 200
+        },
+        "BoolQ": {
+          "raw": 83.0,
+          "skill": 66.0,
+          "n": 200
+        }
+      }
+    },
+    "retrieval": {
+      "weight": 0.200229,
+      "skill": 97.0,
+      "raw": 97.5,
+      "benchmarks": {
+        "BANKING77_10way": {
+          "raw": 97.0,
+          "skill": 96.67,
+          "n": 200
+        },
+        "SciQ": {
+          "raw": 98.0,
+          "skill": 97.33,
+          "n": 200
+        }
+      }
+    },
+    "tools": {
+      "weight": 0.182783,
+      "skill": 88.67,
+      "raw": 91.5,
+      "benchmarks": {
+        "When2Call": {
+          "raw": 91.5,
+          "skill": 88.67,
+          "n": 200
+        }
+      }
+    },
+    "arts": {
+      "weight": 0.1,
+      "skill": 68.12,
+      "raw": 74.5,
+      "benchmarks": {
+        "NewYorker_Caption": {
+          "raw": 74.5,
+          "skill": 68.12,
+          "n": 200
+        }
+      }
+    }
+  }
+}

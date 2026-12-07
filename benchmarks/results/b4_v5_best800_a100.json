@@ -1,0 +1,41 @@
+{
+  "model": "v5_best800_a100",
+  "ops_pass": 5,
+  "ops_total": 5,
+  "ops_details": {
+    "ops1_rename": {
+      "pass": true,
+      "detail": "choice=yes p_no=0.0029"
+    },
+    "ops2_indirect_dep": {
+      "pass": true,
+      "detail": "choice=depends p_no=0.0042"
+    },
+    "ops3_unrelated": {
+      "pass": true,
+      "detail": "choice=no p_no=0.9932"
+    },
+    "ops4_partial_suff": {
+      "pass": true,
+      "detail": "score=1 exp=0.988"
+    },
+    "ops5_contradict_triage": {
+      "pass": true,
+      "detail": "choice=changes conf=0.989"
+    }
+  },
+  "filler_noul": {
+    "voila": 0.114369,
+    "Please continue": 0.014282,
+    "Thanks!": 0.006641,
+    "Sounds good, let me know.": 0.006931
+  },
+  "longmemeval_pointwise_r1": 0.0,
+  "longmemeval_pointwise_r5": 0.0,
+  "longmemeval_pointwise_r10": 0.0,
+  "pos_noul_median": 0.0,
+  "pos_noul_mean": 0.0,
+  "neg_noul_median": 0.0,
+  "neg_noul_mean": 0.0,
+  "neg_noul_min": 0.0
+}

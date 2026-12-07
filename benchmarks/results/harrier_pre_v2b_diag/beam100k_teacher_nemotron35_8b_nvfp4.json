@@ -1,0 +1,43 @@
+{
+  "model": "nvidia/Nemotron-3.5-Embed-8B-NVFP4",
+  "mode": "unprefixed",
+  "query_prompt": "",
+  "max_seq_length": 32768,
+  "tei_url": null,
+  "pooling_mode": "vllm_v2_embed",
+  "beam_100k_chunks": {
+    "questions": 355,
+    "recall_at_1": 42.3,
+    "recall_at_10": 82.5,
+    "recall_at_50": 94.9,
+    "recall_at_100": 97.5,
+    "cosine_calibration": {
+      "positive_max": {
+        "n": 355,
+        "mean": 0.4426,
+        "std": 0.1205,
+        "p10": 0.2962,
+        "p50": 0.4512,
+        "p90": 0.5879,
+        "p95": 0.6213,
+        "p99": 0.6716,
+        "frac_lt_030": 0.1099,
+        "frac_ge_030": 0.8901,
+        "frac_ge_070": 0.0
+      },
+      "random_non_gold": {
+        "n": 3550,
+        "mean": 0.1939,
+        "std": 0.1037,
+        "p10": 0.0683,
+        "p50": 0.1815,
+        "p90": 0.3362,
+        "p95": 0.3772,
+        "p99": 0.4732,
+        "frac_lt_030": 0.8369,
+        "frac_ge_030": 0.1631,
+        "frac_ge_070": 0.0
+      }
+    }
+  }
+}

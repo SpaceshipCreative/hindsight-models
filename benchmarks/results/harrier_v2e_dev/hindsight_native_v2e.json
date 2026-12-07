@@ -1,0 +1,840 @@
+{
+  "bank_id": "harrier-public-eval",
+  "counts": {
+    "units": 827,
+    "by_fact_type": {
+      "world": 346,
+      "experience": 95,
+      "observation": 386
+    },
+    "queries": 182,
+    "skipped_queries": 10,
+    "queries_with_obs_gold": 103,
+    "obs_src_pairs": 829,
+    "cross_sess_entity_pairs": 1824,
+    "caused_by_pairs": 55,
+    "unrelated_pairs": 1000
+  },
+  "results": {
+    "v2e_a1_0": {
+      "model_dir": "/home/ubuntu/models/harrier_v2e_sweep/v2e_ep1_a1_0",
+      "unprefixed": {
+        "overall": {
+          "n": 182,
+          "R@1": 56.04,
+          "R@10": 90.16,
+          "R@50": 99.4,
+          "MRR@10": 69.49,
+          "nDCG@10": 72.5,
+          "pos_mean": 0.5346,
+          "gold_lt_030": 2.75,
+          "gold_ge_070": 7.14,
+          "rand_mean": 0.113,
+          "rand_ge_030": 2.09
+        },
+        "by_query_type": {
+          "causal": {
+            "n": 31,
+            "R@1": 54.84,
+            "R@10": 94.09,
+            "R@50": 98.39,
+            "MRR@10": 67.78,
+            "nDCG@10": 71.38,
+            "pos_mean": 0.5627,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 9.68,
+            "rand_mean": 0.1181,
+            "rand_ge_030": 2.26
+          },
+          "current_state": {
+            "n": 48,
+            "R@1": 52.08,
+            "R@10": 92.71,
+            "R@50": 100.0,
+            "MRR@10": 69.69,
+            "nDCG@10": 73.56,
+            "pos_mean": 0.5807,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 12.5,
+            "rand_mean": 0.1147,
+            "rand_ge_030": 1.88
+          },
+          "entity_exact": {
+            "n": 31,
+            "R@1": 61.29,
+            "R@10": 88.71,
+            "R@50": 98.92,
+            "MRR@10": 71.65,
+            "nDCG@10": 73.63,
+            "pos_mean": 0.5302,
+            "gold_lt_030": 3.23,
+            "gold_ge_070": 9.68,
+            "rand_mean": 0.1043,
+            "rand_ge_030": 2.26
+          },
+          "observation": {
+            "n": 42,
+            "R@1": 64.29,
+            "R@10": 87.5,
+            "R@50": 99.4,
+            "MRR@10": 75.48,
+            "nDCG@10": 76.96,
+            "pos_mean": 0.4866,
+            "gold_lt_030": 7.14,
+            "gold_ge_070": 2.38,
+            "rand_mean": 0.1026,
+            "rand_ge_030": 1.43
+          },
+          "temporal": {
+            "n": 30,
+            "R@1": 46.67,
+            "R@10": 87.22,
+            "R@50": 100.0,
+            "MRR@10": 60.34,
+            "nDCG@10": 64.56,
+            "pos_mean": 0.5035,
+            "gold_lt_030": 3.33,
+            "gold_ge_070": 0.0,
+            "rand_mean": 0.146,
+            "rand_ge_030": 4.0
+          }
+        }
+      },
+      "prod_prefix": {
+        "overall": {
+          "n": 182,
+          "R@1": 58.24,
+          "R@10": 90.34,
+          "R@50": 99.4,
+          "MRR@10": 70.67,
+          "nDCG@10": 73.22,
+          "pos_mean": 0.5373,
+          "gold_lt_030": 2.2,
+          "gold_ge_070": 7.69,
+          "rand_mean": 0.1168,
+          "rand_ge_030": 2.42
+        },
+        "by_query_type": {
+          "causal": {
+            "n": 31,
+            "R@1": 58.06,
+            "R@10": 96.77,
+            "R@50": 98.39,
+            "MRR@10": 69.95,
+            "nDCG@10": 73.61,
+            "pos_mean": 0.5611,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 9.68,
+            "rand_mean": 0.1206,
+            "rand_ge_030": 2.58
+          },
+          "current_state": {
+            "n": 48,
+            "R@1": 58.33,
+            "R@10": 93.06,
+            "R@50": 100.0,
+            "MRR@10": 72.07,
+            "nDCG@10": 74.48,
+            "pos_mean": 0.5862,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 14.58,
+            "rand_mean": 0.1223,
+            "rand_ge_030": 2.29
+          },
+          "entity_exact": {
+            "n": 31,
+            "R@1": 61.29,
+            "R@10": 87.63,
+            "R@50": 98.92,
+            "MRR@10": 71.03,
+            "nDCG@10": 73.72,
+            "pos_mean": 0.5322,
+            "gold_lt_030": 3.23,
+            "gold_ge_070": 9.68,
+            "rand_mean": 0.1072,
+            "rand_ge_030": 2.9
+          },
+          "observation": {
+            "n": 42,
+            "R@1": 64.29,
+            "R@10": 87.5,
+            "R@50": 99.4,
+            "MRR@10": 75.99,
+            "nDCG@10": 77.25,
+            "pos_mean": 0.4872,
+            "gold_lt_030": 7.14,
+            "gold_ge_070": 2.38,
+            "rand_mean": 0.1059,
+            "rand_ge_030": 1.43
+          },
+          "temporal": {
+            "n": 30,
+            "R@1": 46.67,
+            "R@10": 86.11,
+            "R@50": 100.0,
+            "MRR@10": 61.37,
+            "nDCG@10": 64.65,
+            "pos_mean": 0.5097,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 0.0,
+            "rand_mean": 0.1476,
+            "rand_ge_030": 3.67
+          }
+        }
+      },
+      "link_graph": {
+        "obs_to_source": {
+          "n": 829,
+          "mean": 0.5888,
+          "p50": 0.574,
+          "frac_ge_070": 28.71,
+          "frac_ge_030": 93.49
+        },
+        "cross_session_same_entity": {
+          "n": 1000,
+          "mean": 0.4208,
+          "p50": 0.4117,
+          "frac_ge_070": 3.8,
+          "frac_ge_030": 79.5
+        },
+        "same_timeline_same_entity": {
+          "n": 1000,
+          "mean": 0.4303,
+          "p50": 0.4246,
+          "frac_ge_070": 3.9,
+          "frac_ge_030": 80.0
+        },
+        "caused_by": {
+          "n": 55,
+          "mean": 0.5706,
+          "p50": 0.5672,
+          "frac_ge_070": 18.18,
+          "frac_ge_030": 94.55
+        },
+        "unrelated_cross_timeline": {
+          "n": 1000,
+          "mean": 0.1441,
+          "p50": 0.141,
+          "frac_ge_070": 0.0,
+          "frac_ge_030": 2.2
+        }
+      },
+      "elapsed_sec": 9.2
+    },
+    "v2e_a0_85": {
+      "model_dir": "/home/ubuntu/models/harrier_v2e_sweep/v2e_ep1_a0_85",
+      "unprefixed": {
+        "overall": {
+          "n": 182,
+          "R@1": 56.04,
+          "R@10": 90.43,
+          "R@50": 98.4,
+          "MRR@10": 69.82,
+          "nDCG@10": 72.63,
+          "pos_mean": 0.5426,
+          "gold_lt_030": 2.2,
+          "gold_ge_070": 7.69,
+          "rand_mean": 0.1392,
+          "rand_ge_030": 3.63
+        },
+        "by_query_type": {
+          "causal": {
+            "n": 31,
+            "R@1": 54.84,
+            "R@10": 94.09,
+            "R@50": 96.77,
+            "MRR@10": 67.99,
+            "nDCG@10": 71.89,
+            "pos_mean": 0.5693,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 9.68,
+            "rand_mean": 0.1451,
+            "rand_ge_030": 3.23
+          },
+          "current_state": {
+            "n": 48,
+            "R@1": 54.17,
+            "R@10": 93.75,
+            "R@50": 100.0,
+            "MRR@10": 70.8,
+            "nDCG@10": 74.09,
+            "pos_mean": 0.5844,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 12.5,
+            "rand_mean": 0.1402,
+            "rand_ge_030": 2.08
+          },
+          "entity_exact": {
+            "n": 31,
+            "R@1": 61.29,
+            "R@10": 88.71,
+            "R@50": 97.85,
+            "MRR@10": 71.82,
+            "nDCG@10": 73.93,
+            "pos_mean": 0.5389,
+            "gold_lt_030": 3.23,
+            "gold_ge_070": 9.68,
+            "rand_mean": 0.1292,
+            "rand_ge_030": 3.55
+          },
+          "observation": {
+            "n": 42,
+            "R@1": 64.29,
+            "R@10": 87.5,
+            "R@50": 99.4,
+            "MRR@10": 75.99,
+            "nDCG@10": 76.54,
+            "pos_mean": 0.4958,
+            "gold_lt_030": 7.14,
+            "gold_ge_070": 4.76,
+            "rand_mean": 0.1265,
+            "rand_ge_030": 1.9
+          },
+          "temporal": {
+            "n": 30,
+            "R@1": 43.33,
+            "R@10": 87.22,
+            "R@50": 96.67,
+            "MRR@10": 59.42,
+            "nDCG@10": 64.25,
+            "pos_mean": 0.5177,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 0.0,
+            "rand_mean": 0.176,
+            "rand_ge_030": 6.67
+          }
+        }
+      },
+      "prod_prefix": {
+        "overall": {
+          "n": 182,
+          "R@1": 57.14,
+          "R@10": 90.34,
+          "R@50": 99.4,
+          "MRR@10": 70.32,
+          "nDCG@10": 73.35,
+          "pos_mean": 0.5446,
+          "gold_lt_030": 1.65,
+          "gold_ge_070": 8.24,
+          "rand_mean": 0.1422,
+          "rand_ge_030": 3.35
+        },
+        "by_query_type": {
+          "causal": {
+            "n": 31,
+            "R@1": 58.06,
+            "R@10": 96.77,
+            "R@50": 98.39,
+            "MRR@10": 70.14,
+            "nDCG@10": 74.18,
+            "pos_mean": 0.5664,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 12.9,
+            "rand_mean": 0.1463,
+            "rand_ge_030": 3.23
+          },
+          "current_state": {
+            "n": 48,
+            "R@1": 56.25,
+            "R@10": 93.06,
+            "R@50": 100.0,
+            "MRR@10": 71.39,
+            "nDCG@10": 74.46,
+            "pos_mean": 0.59,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 14.58,
+            "rand_mean": 0.1477,
+            "rand_ge_030": 2.71
+          },
+          "entity_exact": {
+            "n": 31,
+            "R@1": 61.29,
+            "R@10": 87.63,
+            "R@50": 98.92,
+            "MRR@10": 71.84,
+            "nDCG@10": 74.39,
+            "pos_mean": 0.5403,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 9.68,
+            "rand_mean": 0.1316,
+            "rand_ge_030": 3.55
+          },
+          "observation": {
+            "n": 42,
+            "R@1": 64.29,
+            "R@10": 87.5,
+            "R@50": 99.4,
+            "MRR@10": 75.67,
+            "nDCG@10": 77.38,
+            "pos_mean": 0.4954,
+            "gold_lt_030": 7.14,
+            "gold_ge_070": 2.38,
+            "rand_mean": 0.1295,
+            "rand_ge_030": 2.14
+          },
+          "temporal": {
+            "n": 30,
+            "R@1": 43.33,
+            "R@10": 86.11,
+            "R@50": 100.0,
+            "MRR@10": 59.7,
+            "nDCG@10": 64.0,
+            "pos_mean": 0.5228,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 0.0,
+            "rand_mean": 0.1756,
+            "rand_ge_030": 7.0
+          }
+        }
+      },
+      "link_graph": {
+        "obs_to_source": {
+          "n": 829,
+          "mean": 0.5983,
+          "p50": 0.5836,
+          "frac_ge_070": 29.07,
+          "frac_ge_030": 95.42
+        },
+        "cross_session_same_entity": {
+          "n": 1000,
+          "mean": 0.4476,
+          "p50": 0.4389,
+          "frac_ge_070": 4.0,
+          "frac_ge_030": 86.6
+        },
+        "same_timeline_same_entity": {
+          "n": 1000,
+          "mean": 0.4575,
+          "p50": 0.4526,
+          "frac_ge_070": 4.3,
+          "frac_ge_030": 86.8
+        },
+        "caused_by": {
+          "n": 55,
+          "mean": 0.5924,
+          "p50": 0.5892,
+          "frac_ge_070": 18.18,
+          "frac_ge_030": 96.36
+        },
+        "unrelated_cross_timeline": {
+          "n": 1000,
+          "mean": 0.1781,
+          "p50": 0.1742,
+          "frac_ge_070": 0.0,
+          "frac_ge_030": 5.1
+        }
+      },
+      "elapsed_sec": 4.4
+    },
+    "v2e_a0_75": {
+      "model_dir": "/home/ubuntu/models/harrier_v2e_sweep/v2e_ep1_a0_75",
+      "unprefixed": {
+        "overall": {
+          "n": 182,
+          "R@1": 56.59,
+          "R@10": 90.43,
+          "R@50": 98.4,
+          "MRR@10": 70.02,
+          "nDCG@10": 72.73,
+          "pos_mean": 0.5502,
+          "gold_lt_030": 1.65,
+          "gold_ge_070": 7.69,
+          "rand_mean": 0.1619,
+          "rand_ge_030": 5.22
+        },
+        "by_query_type": {
+          "causal": {
+            "n": 31,
+            "R@1": 54.84,
+            "R@10": 95.7,
+            "R@50": 96.77,
+            "MRR@10": 68.27,
+            "nDCG@10": 72.35,
+            "pos_mean": 0.5751,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 9.68,
+            "rand_mean": 0.1681,
+            "rand_ge_030": 4.84
+          },
+          "current_state": {
+            "n": 48,
+            "R@1": 56.25,
+            "R@10": 93.75,
+            "R@50": 100.0,
+            "MRR@10": 71.47,
+            "nDCG@10": 74.43,
+            "pos_mean": 0.5892,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 12.5,
+            "rand_mean": 0.1625,
+            "rand_ge_030": 3.75
+          },
+          "entity_exact": {
+            "n": 31,
+            "R@1": 61.29,
+            "R@10": 88.71,
+            "R@50": 97.85,
+            "MRR@10": 72.1,
+            "nDCG@10": 74.22,
+            "pos_mean": 0.5468,
+            "gold_lt_030": 3.23,
+            "gold_ge_070": 9.68,
+            "rand_mean": 0.1511,
+            "rand_ge_030": 3.87
+          },
+          "observation": {
+            "n": 42,
+            "R@1": 64.29,
+            "R@10": 87.5,
+            "R@50": 99.4,
+            "MRR@10": 75.6,
+            "nDCG@10": 76.22,
+            "pos_mean": 0.505,
+            "gold_lt_030": 4.76,
+            "gold_ge_070": 4.76,
+            "rand_mean": 0.1479,
+            "rand_ge_030": 2.62
+          },
+          "temporal": {
+            "n": 30,
+            "R@1": 43.33,
+            "R@10": 85.56,
+            "R@50": 96.67,
+            "MRR@10": 59.59,
+            "nDCG@10": 63.97,
+            "pos_mean": 0.5291,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 0.0,
+            "rand_mean": 0.2008,
+            "rand_ge_030": 11.33
+          }
+        }
+      },
+      "prod_prefix": {
+        "overall": {
+          "n": 182,
+          "R@1": 57.14,
+          "R@10": 90.16,
+          "R@50": 98.86,
+          "MRR@10": 70.47,
+          "nDCG@10": 73.4,
+          "pos_mean": 0.5508,
+          "gold_lt_030": 1.65,
+          "gold_ge_070": 8.24,
+          "rand_mean": 0.163,
+          "rand_ge_030": 5.0
+        },
+        "by_query_type": {
+          "causal": {
+            "n": 31,
+            "R@1": 54.84,
+            "R@10": 96.77,
+            "R@50": 96.77,
+            "MRR@10": 68.61,
+            "nDCG@10": 73.55,
+            "pos_mean": 0.5705,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 12.9,
+            "rand_mean": 0.1674,
+            "rand_ge_030": 4.84
+          },
+          "current_state": {
+            "n": 48,
+            "R@1": 58.33,
+            "R@10": 92.36,
+            "R@50": 100.0,
+            "MRR@10": 72.43,
+            "nDCG@10": 74.81,
+            "pos_mean": 0.5938,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 14.58,
+            "rand_mean": 0.1686,
+            "rand_ge_030": 3.75
+          },
+          "entity_exact": {
+            "n": 31,
+            "R@1": 61.29,
+            "R@10": 87.63,
+            "R@50": 98.92,
+            "MRR@10": 72.46,
+            "nDCG@10": 74.68,
+            "pos_mean": 0.5468,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 9.68,
+            "rand_mean": 0.1521,
+            "rand_ge_030": 5.16
+          },
+          "observation": {
+            "n": 42,
+            "R@1": 64.29,
+            "R@10": 87.5,
+            "R@50": 99.4,
+            "MRR@10": 75.67,
+            "nDCG@10": 77.29,
+            "pos_mean": 0.5028,
+            "gold_lt_030": 7.14,
+            "gold_ge_070": 2.38,
+            "rand_mean": 0.1492,
+            "rand_ge_030": 2.62
+          },
+          "temporal": {
+            "n": 30,
+            "R@1": 43.33,
+            "R@10": 86.11,
+            "R@50": 98.33,
+            "MRR@10": 59.92,
+            "nDCG@10": 64.2,
+            "pos_mean": 0.5327,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 0.0,
+            "rand_mean": 0.1978,
+            "rand_ge_030": 11.33
+          }
+        }
+      },
+      "link_graph": {
+        "obs_to_source": {
+          "n": 829,
+          "mean": 0.6062,
+          "p50": 0.5932,
+          "frac_ge_070": 30.16,
+          "frac_ge_030": 97.35
+        },
+        "cross_session_same_entity": {
+          "n": 1000,
+          "mean": 0.4692,
+          "p50": 0.4602,
+          "frac_ge_070": 4.7,
+          "frac_ge_030": 91.3
+        },
+        "same_timeline_same_entity": {
+          "n": 1000,
+          "mean": 0.4791,
+          "p50": 0.4754,
+          "frac_ge_070": 4.8,
+          "frac_ge_030": 90.7
+        },
+        "caused_by": {
+          "n": 55,
+          "mean": 0.6094,
+          "p50": 0.6073,
+          "frac_ge_070": 23.64,
+          "frac_ge_030": 98.18
+        },
+        "unrelated_cross_timeline": {
+          "n": 1000,
+          "mean": 0.2057,
+          "p50": 0.201,
+          "frac_ge_070": 0.0,
+          "frac_ge_030": 10.9
+        }
+      },
+      "elapsed_sec": 4.4
+    },
+    "v2e_a0_65": {
+      "model_dir": "/home/ubuntu/models/harrier_v2e_sweep/v2e_ep1_a0_65",
+      "unprefixed": {
+        "overall": {
+          "n": 182,
+          "R@1": 54.95,
+          "R@10": 90.71,
+          "R@50": 98.4,
+          "MRR@10": 69.07,
+          "nDCG@10": 71.92,
+          "pos_mean": 0.5597,
+          "gold_lt_030": 1.65,
+          "gold_ge_070": 7.69,
+          "rand_mean": 0.1893,
+          "rand_ge_030": 7.58
+        },
+        "by_query_type": {
+          "causal": {
+            "n": 31,
+            "R@1": 51.61,
+            "R@10": 95.7,
+            "R@50": 96.77,
+            "MRR@10": 66.6,
+            "nDCG@10": 70.84,
+            "pos_mean": 0.5824,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 9.68,
+            "rand_mean": 0.196,
+            "rand_ge_030": 9.35
+          },
+          "current_state": {
+            "n": 48,
+            "R@1": 54.17,
+            "R@10": 93.75,
+            "R@50": 100.0,
+            "MRR@10": 69.9,
+            "nDCG@10": 73.48,
+            "pos_mean": 0.5954,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 12.5,
+            "rand_mean": 0.1893,
+            "rand_ge_030": 5.0
+          },
+          "entity_exact": {
+            "n": 31,
+            "R@1": 54.84,
+            "R@10": 88.71,
+            "R@50": 97.85,
+            "MRR@10": 69.18,
+            "nDCG@10": 72.03,
+            "pos_mean": 0.5568,
+            "gold_lt_030": 3.23,
+            "gold_ge_070": 9.68,
+            "rand_mean": 0.1779,
+            "rand_ge_030": 6.13
+          },
+          "observation": {
+            "n": 42,
+            "R@1": 66.67,
+            "R@10": 88.69,
+            "R@50": 99.4,
+            "MRR@10": 76.73,
+            "nDCG@10": 76.6,
+            "pos_mean": 0.5167,
+            "gold_lt_030": 4.76,
+            "gold_ge_070": 4.76,
+            "rand_mean": 0.1741,
+            "rand_ge_030": 3.33
+          },
+          "temporal": {
+            "n": 30,
+            "R@1": 43.33,
+            "R@10": 85.56,
+            "R@50": 96.67,
+            "MRR@10": 59.48,
+            "nDCG@10": 63.87,
+            "pos_mean": 0.5421,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 0.0,
+            "rand_mean": 0.2301,
+            "rand_ge_030": 20.33
+          }
+        }
+      },
+      "prod_prefix": {
+        "overall": {
+          "n": 182,
+          "R@1": 56.59,
+          "R@10": 90.16,
+          "R@50": 98.86,
+          "MRR@10": 70.33,
+          "nDCG@10": 73.16,
+          "pos_mean": 0.5581,
+          "gold_lt_030": 0.55,
+          "gold_ge_070": 8.24,
+          "rand_mean": 0.187,
+          "rand_ge_030": 7.25
+        },
+        "by_query_type": {
+          "causal": {
+            "n": 31,
+            "R@1": 54.84,
+            "R@10": 96.77,
+            "R@50": 96.77,
+            "MRR@10": 69.39,
+            "nDCG@10": 73.74,
+            "pos_mean": 0.5756,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 12.9,
+            "rand_mean": 0.1916,
+            "rand_ge_030": 7.74
+          },
+          "current_state": {
+            "n": 48,
+            "R@1": 56.25,
+            "R@10": 92.36,
+            "R@50": 100.0,
+            "MRR@10": 71.37,
+            "nDCG@10": 74.04,
+            "pos_mean": 0.5987,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 14.58,
+            "rand_mean": 0.1928,
+            "rand_ge_030": 5.62
+          },
+          "entity_exact": {
+            "n": 31,
+            "R@1": 61.29,
+            "R@10": 87.63,
+            "R@50": 98.92,
+            "MRR@10": 72.38,
+            "nDCG@10": 74.56,
+            "pos_mean": 0.5544,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 9.68,
+            "rand_mean": 0.1758,
+            "rand_ge_030": 6.45
+          },
+          "observation": {
+            "n": 42,
+            "R@1": 64.29,
+            "R@10": 87.5,
+            "R@50": 99.4,
+            "MRR@10": 75.67,
+            "nDCG@10": 77.01,
+            "pos_mean": 0.5118,
+            "gold_lt_030": 2.38,
+            "gold_ge_070": 2.38,
+            "rand_mean": 0.1724,
+            "rand_ge_030": 3.1
+          },
+          "temporal": {
+            "n": 30,
+            "R@1": 43.33,
+            "R@10": 86.11,
+            "R@50": 98.33,
+            "MRR@10": 60.03,
+            "nDCG@10": 64.32,
+            "pos_mean": 0.544,
+            "gold_lt_030": 0.0,
+            "gold_ge_070": 0.0,
+            "rand_mean": 0.2231,
+            "rand_ge_030": 19.0
+          }
+        }
+      },
+      "link_graph": {
+        "obs_to_source": {
+          "n": 829,
+          "mean": 0.6156,
+          "p50": 0.6006,
+          "frac_ge_070": 30.64,
+          "frac_ge_030": 98.91
+        },
+        "cross_session_same_entity": {
+          "n": 1000,
+          "mean": 0.4934,
+          "p50": 0.4849,
+          "frac_ge_070": 5.7,
+          "frac_ge_030": 94.8
+        },
+        "same_timeline_same_entity": {
+          "n": 1000,
+          "mean": 0.5033,
+          "p50": 0.5,
+          "frac_ge_070": 5.9,
+          "frac_ge_030": 94.4
+        },
+        "caused_by": {
+          "n": 55,
+          "mean": 0.6284,
+          "p50": 0.6257,
+          "frac_ge_070": 23.64,
+          "frac_ge_030": 98.18
+        },
+        "unrelated_cross_timeline": {
+          "n": 1000,
+          "mean": 0.2372,
+          "p50": 0.2313,
+          "frac_ge_070": 0.0,
+          "frac_ge_030": 20.2
+        }
+      },
+      "elapsed_sec": 4.4
+    }
+  }
+}

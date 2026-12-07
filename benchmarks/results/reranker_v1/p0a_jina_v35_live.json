@@ -1,0 +1,179 @@
+{
+  "backend": "cohere_http",
+  "backend_name": "http:jina-reranker-v3.5",
+  "model": "jina-reranker-v3.5",
+  "adapter_dir": null,
+  "wise_alpha": null,
+  "platt_mean": null,
+  "platt_sigma": null,
+  "unshaped": {},
+  "shaped": {
+    "honcho": {
+      "classification": "shaped",
+      "dialectic_rank": {
+        "cases": 20,
+        "r1_hits": 16,
+        "recall_at_1": 80.0,
+        "mrr": 89.2
+      },
+      "dialectic_abstention": {
+        "n_level0_unanswerable": 6,
+        "n_level2_answerable": 7,
+        "auroc": 1.0,
+        "level0_max_score": {
+          "n": 6,
+          "mean": 0.0901,
+          "p10": 0.0,
+          "p50": 0.0832,
+          "p90": 0.1423
+        },
+        "level2_max_score": {
+          "n": 7,
+          "mean": 0.6174,
+          "p10": 0.4783,
+          "p50": 0.6189,
+          "p90": 0.7243
+        }
+      }
+    },
+    "hindsight_eval": {
+      "suite": "hindsight_eval",
+      "task": "public_hindsight_eval_benchmark_rrf_top50",
+      "classification": "shaped",
+      "queries": 182,
+      "pool_recall_ceiling": 99.22,
+      "rerankable_headroom_r10": 1.65,
+      "ndcg_at_10": 84.02,
+      "mrr_at_10": 82.26,
+      "recall_at_1": 42.03,
+      "recall_at_5": 91.67,
+      "recall_at_10": 97.57,
+      "recall_at_10_any": 99.45,
+      "short_doc_ndcg10": 84.02,
+      "long_doc_ndcg10": null,
+      "score_distribution": {
+        "positives": {
+          "n": 351,
+          "mean": 0.3516,
+          "p10": 0.1543,
+          "p50": 0.3493,
+          "p90": 0.5579
+        },
+        "negatives": {
+          "n": 8749,
+          "mean": 0.0259,
+          "p10": 0.0,
+          "p50": 0.0,
+          "p90": 0.1001
+        }
+      },
+      "latency_ms": {
+        "p50": 81.2,
+        "p95": 99.0
+      },
+      "elapsed_s": 14.4,
+      "by_category": {
+        "causal": {
+          "queries": 31,
+          "pool_recall_ceiling": 100.0,
+          "ndcg_at_10": 85.68,
+          "recall_at_10": 98.39
+        },
+        "current_state": {
+          "queries": 48,
+          "pool_recall_ceiling": 99.31,
+          "ndcg_at_10": 86.08,
+          "recall_at_10": 97.92
+        },
+        "entity_exact": {
+          "queries": 31,
+          "pool_recall_ceiling": 98.92,
+          "ndcg_at_10": 84.83,
+          "recall_at_10": 97.85
+        },
+        "observation": {
+          "queries": 42,
+          "pool_recall_ceiling": 98.21,
+          "ndcg_at_10": 81.99,
+          "recall_at_10": 98.21
+        },
+        "temporal": {
+          "queries": 30,
+          "pool_recall_ceiling": 100.0,
+          "ndcg_at_10": 81.04,
+          "recall_at_10": 95.0
+        }
+      }
+    },
+    "honcho_eval": {
+      "suite": "honcho_eval",
+      "task": "honcho_public_eval_benchmark_rrf_top50",
+      "classification": "shaped",
+      "queries": 161,
+      "pool_recall_ceiling": 97.15,
+      "rerankable_headroom_r10": 2.95,
+      "ndcg_at_10": 84.06,
+      "mrr_at_10": 82.87,
+      "recall_at_1": 36.39,
+      "recall_at_5": 84.68,
+      "recall_at_10": 94.2,
+      "recall_at_10_any": 97.52,
+      "short_doc_ndcg10": 84.06,
+      "long_doc_ndcg10": null,
+      "score_distribution": {
+        "positives": {
+          "n": 393,
+          "mean": 0.3634,
+          "p10": 0.1801,
+          "p50": 0.3607,
+          "p90": 0.5753
+        },
+        "negatives": {
+          "n": 7657,
+          "mean": 0.0327,
+          "p10": 0.0,
+          "p50": 0.0,
+          "p90": 0.1329
+        }
+      },
+      "latency_ms": {
+        "p50": 49.9,
+        "p95": 64.8
+      },
+      "elapsed_s": 8.3,
+      "by_category": {
+        "causal": {
+          "queries": 28,
+          "pool_recall_ceiling": 98.21,
+          "ndcg_at_10": 86.03,
+          "recall_at_10": 94.64
+        },
+        "current_state": {
+          "queries": 42,
+          "pool_recall_ceiling": 97.62,
+          "ndcg_at_10": 86.64,
+          "recall_at_10": 93.45
+        },
+        "entity_exact": {
+          "queries": 27,
+          "pool_recall_ceiling": 98.15,
+          "ndcg_at_10": 84.3,
+          "recall_at_10": 95.37
+        },
+        "observation": {
+          "queries": 35,
+          "pool_recall_ceiling": 93.33,
+          "ndcg_at_10": 76.97,
+          "recall_at_10": 91.9
+        },
+        "temporal": {
+          "queries": 29,
+          "pool_recall_ceiling": 99.14,
+          "ndcg_at_10": 86.78,
+          "recall_at_10": 96.55
+        }
+      }
+    }
+  },
+  "hs_rerank_1_card_check": {}
+}

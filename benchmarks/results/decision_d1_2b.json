@@ -1,0 +1,37 @@
+{
+  "endpoint": "http://127.0.0.1:8041",
+  "locomo": 98.5,
+  "longmemeval": 92.5,
+  "wikipedia_revisions": 97.8,
+  "refreshes_skipped": 96.7,
+  "new_facts_caught": 97.7,
+  "dialogue_nli": 90.0,
+  "reflect_squad_hotpot": 72.2,
+  "decision_index_probe": {
+    "mean_skill": 66.7,
+    "tasks": {
+      "ANLI_test_r2": {
+        "raw": 58.5,
+        "skill": 37.7
+      },
+      "WinoGrande_val": {
+        "raw": 68.5,
+        "skill": 37.0
+      },
+      "HellaSwag_val": {
+        "raw": 87.0,
+        "skill": 82.7
+      },
+      "BoolQ_val": {
+        "raw": 90.0,
+        "skill": 80.0
+      },
+      "SciQ_test": {
+        "raw": 97.0,
+        "skill": 96.0
+      }
+    }
+  },
+  "overall_mean_with_di_probe": 89.0,
+  "hindsight_7col_mean": 92.2
+}

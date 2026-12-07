@@ -1,0 +1,216 @@
+{
+  "model": "/home/ubuntu/models/Qwen/Qwen3-Embedding-8B",
+  "backend": "st",
+  "tei_url": null,
+  "mode": "web_search_query",
+  "query_prompt_default": "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: ",
+  "max_seq_length": 4096,
+  "english_only": false,
+  "nanobeir": 70.3,
+  "nanobeir_detail": {
+    "NanoArguAnaRetrieval": 67.01,
+    "NanoClimateFeverRetrieval": 42.01,
+    "NanoDBPediaRetrieval": 69.58,
+    "NanoFEVERRetrieval": 96.22,
+    "NanoFiQA2018Retrieval": 71.1,
+    "NanoHotpotQARetrieval": 87.82,
+    "NanoMSMARCORetrieval": 70.45,
+    "NanoNFCorpusRetrieval": 38.27,
+    "NanoNQRetrieval": 78.86,
+    "NanoQuoraRetrieval": 95.16,
+    "NanoSCIDOCSRetrieval": 52.24,
+    "NanoSciFactRetrieval": 79.95,
+    "NanoTouche2020Retrieval": 64.7
+  },
+  "scidocs_diag": {
+    "n_queries": 1000,
+    "n_corpus": 25657,
+    "n_empty_abstract_docs": 344,
+    "corpus_empty_abstract_pct": 1.34,
+    "ndcg_at_10": 28.62,
+    "ndcg_at_10_no_empty_abstracts": 28.35,
+    "unique_docs_in_top10": 7488,
+    "unique_docs_in_top1": 969,
+    "top10_slots_empty_abstract_pct": 1.35,
+    "top5_hubs_share_of_top10_slots_pct": 0.32,
+    "top_hubs": [
+      {
+        "doc_id": "02d17701dd346311197c3f1553ae9e0d6376fd43",
+        "top10_hits": 7,
+        "pct_of_queries": 0.7,
+        "top1_hits": 1,
+        "char_len": 1107,
+        "empty_abstract": false,
+        "preview": "Return of Frustratingly Easy Domain Adaptation Unlike human learning, machine learning often fails to handle changes bet"
+      },
+      {
+        "doc_id": "24b4076e2f58325f5d86ba1ca1f00b08a56fb682",
+        "top10_hits": 7,
+        "pct_of_queries": 0.7,
+        "top1_hits": 1,
+        "char_len": 1376,
+        "empty_abstract": false,
+        "preview": "Ontologies: principles, methods and applications This paper is intended to serve as a comprehensive introduction to the "
+      },
+      {
+        "doc_id": "2b329183e93cb8c1c20c911c765d9a94f34b5ed5",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 1010,
+        "empty_abstract": false,
+        "preview": "Generative Adversarial Networks We propose a new framework for estimating generative models via an adversarial process, "
+      },
+      {
+        "doc_id": "9e23ea65a0ab63d6024ea53920745bd6abe591a8",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 388,
+        "empty_abstract": false,
+        "preview": "Social Computing for Mobile Big Data Mobile big data contains vast statistical features in various dimensions, including"
+      },
+      {
+        "doc_id": "22ca497e24466737981f9ca1690d6c712b7e1276",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 660,
+        "empty_abstract": false,
+        "preview": "Reinforcement Learning for Spoken Dialogue Systems Recently, a number of authors have proposed treating dialog ue system"
+      },
+      {
+        "doc_id": "1aa02f027663a626f3aa17ed9bab52377a23f634",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 1325,
+        "empty_abstract": false,
+        "preview": "High-Dimensional Continuous Control Using Generalized Advantage Estimation This paper is concerned with developing polic"
+      },
+      {
+        "doc_id": "02dd5b65dfc005c30c2c4f49ba5afb586cd7770c",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 1375,
+        "empty_abstract": false,
+        "preview": "Event Detection in Social Media Detecting The proliferation of social media and user-generated content in the Web has op"
+      },
+      {
+        "doc_id": "024006d4c2a89f7acacc6e4438d156525b60a98f",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 854,
+        "empty_abstract": false,
+        "preview": "Continuous control with deep reinforcement learning We adapt the ideas underlying the success of Deep Q-Learning to the "
+      },
+      {
+        "doc_id": "2e00c4b7e9b7ad6a5fd959dc50796aee7fbd6ce3",
+        "top10_hits": 6,
+        "pct_of_queries": 0.6,
+        "top1_hits": 0,
+        "char_len": 1015,
+        "empty_abstract": false,
+        "preview": "The Ant System Applied to the Quadratic Assignment Problem In recent years there has been growing interest in algorithms"
+      },
+      {
+        "doc_id": "2704a9af1b368e2b68b0fe022b2fd48b8c7c25cc",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 3,
+        "char_len": 1104,
+        "empty_abstract": false,
+        "preview": "Distance Metric Learning with Application to Clustering with Side-Information Many algorithms rely critically on being g"
+      },
+      {
+        "doc_id": "d87ceda3042f781c341ac17109d1e94a717f5f60",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 1,
+        "char_len": 2536,
+        "empty_abstract": false,
+        "preview": "WordNet : an electronic lexical database WordNet is perhaps the most important and widely used lexical resource for natu"
+      },
+      {
+        "doc_id": "349277a67468e7f6a5bfc487ab125887c6925229",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 1,
+        "char_len": 621,
+        "empty_abstract": false,
+        "preview": "Computer System Intrusion Detection : A Survey The abil ity to detect intruders in computer systems increases in importa"
+      },
+      {
+        "doc_id": "0af737eae02032e66e035dfed7f853ccb095d6f5",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 0,
+        "char_len": 1191,
+        "empty_abstract": false,
+        "preview": "ABCNN: Attention-Based Convolutional Neural Network for Modeling Sentence Pairs How to model a pair of sentences is a cr"
+      },
+      {
+        "doc_id": "51a4d658c93c5169eef7568d3d1cf53e8e495087",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 0,
+        "char_len": 756,
+        "empty_abstract": false,
+        "preview": "Unsupervised Visual Domain Adaptation Using Subspace Alignment In this paper, we introduce a new domain adaptation (DA) "
+      },
+      {
+        "doc_id": "6ba0491f9dde8ea042ea4a49df34838b345f23c2",
+        "top10_hits": 5,
+        "pct_of_queries": 0.5,
+        "top1_hits": 1,
+        "char_len": 1060,
+        "empty_abstract": false,
+        "preview": "Nonparametric variational inference Variational methods are widely used for approximate posterior inference. However, th"
+      }
+    ],
+    "cosine_calibration": {
+      "positive_max": {
+        "n": 1000,
+        "mean": 0.6204,
+        "std": 0.0943,
+        "p10": 0.5009,
+        "p50": 0.6231,
+        "p90": 0.7334,
+        "p95": 0.7586,
+        "p99": 0.8101,
+        "frac_lt_030": 0.002,
+        "frac_ge_030": 0.998,
+        "frac_ge_070": 0.22
+      },
+      "top1_retrieved": {
+        "n": 1000,
+        "mean": 0.6766,
+        "std": 0.0687,
+        "p10": 0.5923,
+        "p50": 0.6771,
+        "p90": 0.7594,
+        "p95": 0.7903,
+        "p99": 0.8451,
+        "frac_lt_030": 0.0,
+        "frac_ge_030": 1.0,
+        "frac_ge_070": 0.367
+      },
+      "random_corpus": {
+        "n": 10000,
+        "mean": 0.2493,
+        "std": 0.0687,
+        "p10": 0.1695,
+        "p50": 0.2423,
+        "p90": 0.3399,
+        "p95": 0.3727,
+        "p99": 0.4455,
+        "frac_lt_030": 0.7926,
+        "frac_ge_030": 0.2074,
+        "frac_ge_070": 0.0
+      }
+    },
+    "elapsed_s": 1466.5
+  }
+}
