@@ -20,7 +20,7 @@ tags:
 
 # Vetti Rerank 1.5B — Agent-Memory Cross-Encoder Reranker
 
-**Vetti Rerank 1.5B** is an **Apache 2.0** `1.54B`-parameter agent-memory cross-encoder reranker fine-tuned from [`mixedbread-ai/mxbai-rerank-large-v2`](https://huggingface.co/mixedbread-ai/mxbai-rerank-large-v2) (`Qwen2ForCausalLM`, 28 layers, `32K` context). Designed as a commercially permissive, high-throughput drop-in replacement for non-commercial rerankers (`CC BY-NC 4.0`) in [Hindsight](https://github.com/hindsightai/hindsight), [Honcho](https://github.com/plastic-labs/honcho), and long-term agent memory stacks, **Vetti Rerank 1.5B** runs natively on **`vllm serve`** (`/v1/rerank`, zero custom FastAPI wrapper) with calibrated score profiles and zero OOM crashes even on heavy `300`-candidate or `18K`-char token-dense payloads.
+**Vetti Rerank 1.5B** is an **Apache 2.0** `1.54B`-parameter cross-encoder reranker specifically tuned for **agentic memory retrieval performance** in **[Hindsight](https://hindsight.ai)** ([`hindsightai/hindsight`](https://github.com/hindsightai/hindsight)) and **[Honcho](https://honcho.dev)** ([`plastic-labs/honcho`](https://github.com/plastic-labs/honcho)). Fine-tuned from [`mixedbread-ai/mxbai-rerank-large-v2`](https://huggingface.co/mixedbread-ai/mxbai-rerank-large-v2) (`Qwen2ForCausalLM`, 28 layers, `32K` context) as a commercially permissive, high-throughput drop-in replacement for non-commercial rerankers (`CC BY-NC 4.0`), **Vetti Rerank 1.5B** runs natively on **`vllm serve`** (`/v1/rerank`, zero custom FastAPI wrapper) with calibrated score profiles and zero OOM crashes even on heavy `300`-candidate or `18K`-char token-dense payloads.
 
 ### SpaceshipCreative Agent-Memory Model Suite
 

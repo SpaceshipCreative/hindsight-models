@@ -1,6 +1,6 @@
 # Hindsight Models — SpaceshipCreative Agent-Memory Suite, Training Pipelines & Blackwell Serving Stack
 
-Production serving recipes, Dockerfiles, reproducible LoRA/QAD training pipelines, and unified [`benchmarks.hindsight.ai/models`](https://benchmarks.hindsight.ai/models)-aligned evaluation suites for the **SpaceshipCreative 3-engine agent-memory stack** — powering [Hindsight](https://github.com/hindsightai/hindsight), [Honcho](https://github.com/plastic-labs/honcho), and living-page memory architectures on a single GPU alongside your main reasoning LLM.
+Production serving recipes, Dockerfiles, reproducible LoRA/QAD training pipelines, and unified [`benchmarks.hindsight.ai/models`](https://benchmarks.hindsight.ai/models)-aligned evaluation suites for the **SpaceshipCreative 3-engine agentic memory stack** — specifically tuned for high-accuracy, low-latency agentic memory performance in **[Hindsight](https://hindsight.ai)** ([`hindsightai/hindsight`](https://github.com/hindsightai/hindsight)), **[Honcho](https://honcho.dev)** ([`plastic-labs/honcho`](https://github.com/plastic-labs/honcho)), and living-page memory architectures on a single GPU alongside your main reasoning LLM.
 
 ## Published Hugging Face Models
 

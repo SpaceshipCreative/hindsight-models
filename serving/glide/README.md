@@ -1,6 +1,6 @@
 # AMMiE-2B Inference Engine (`FastGlide`)
 
-Custom Triton and CUDA inference engine and serving container (`ammie-2b-inference-engine`) for **[`SpaceshipCreative/AMMiE-2B`](https://huggingface.co/SpaceshipCreative/AMMiE-2B)** (built on [`fastino/GLiDE-2B`](https://huggingface.co/fastino/GLiDE-2B)'s bidirectional Qwen3.5 hybrid backbone). Supports **[`BF16`](https://huggingface.co/SpaceshipCreative/AMMiE-2B)**, **[`FP8 (W8A8)`](https://huggingface.co/SpaceshipCreative/AMMiE-2B-FP8)**, and **[`NVFP4 QAD (W4A4)`](https://huggingface.co/SpaceshipCreative/AMMiE-2B-NVFP4-QAD)** checkpoints out of the box, delivering up to **`147.1K tok/s`** batched prefill and **`3.62 ms`** single-request latency on Blackwell (`sm_120`).
+Custom Triton and CUDA inference engine and serving container (`ammie-2b-inference-engine`) for **[`SpaceshipCreative/AMMiE-2B`](https://huggingface.co/SpaceshipCreative/AMMiE-2B)** — specifically engineered for low-latency **agentic memory decision performance** in **[Hindsight](https://hindsight.ai)** ([`hindsightai/hindsight`](https://github.com/hindsightai/hindsight)) and **[Honcho](https://honcho.dev)** ([`plastic-labs/honcho`](https://github.com/plastic-labs/honcho)). Built on [`fastino/GLiDE-2B`](https://huggingface.co/fastino/GLiDE-2B)'s bidirectional Qwen3.5 hybrid backbone, it supports **[`BF16`](https://huggingface.co/SpaceshipCreative/AMMiE-2B)**, **[`FP8 (W8A8)`](https://huggingface.co/SpaceshipCreative/AMMiE-2B-FP8)**, and **[`NVFP4 QAD (W4A4)`](https://huggingface.co/SpaceshipCreative/AMMiE-2B-NVFP4-QAD)** checkpoints out of the box, delivering up to **`147.1K tok/s`** batched prefill and **`3.62 ms`** single-request latency on Blackwell (`sm_120`).
 
 ---
 
@@ -200,7 +200,7 @@ python benchmarks/verify_glide_fast.py \
 
 ## SpaceshipCreative Agent-Memory Suite & Related Repositories
 
-`AMMiE-2B-Inference-Engine` serves the System One decision engine in the complete 3-model **SpaceshipCreative** Hindsight / Honcho agent-memory stack:
+`AMMiE-2B-Inference-Engine` serves the System One decision engine in the complete 3-model **SpaceshipCreative** agentic memory stack, tuned specifically for **[Hindsight](https://hindsight.ai)** ([GitHub](https://github.com/hindsightai/hindsight)) and **[Honcho](https://honcho.dev)** ([GitHub](https://github.com/plastic-labs/honcho)):
 
 | Role | Hugging Face Model | Params / License | Serving Runtime | Code & Docs |
 | :--- | :--- | :---: | :--- | :--- |

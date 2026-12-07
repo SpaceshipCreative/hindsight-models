@@ -20,7 +20,7 @@ tags:
 
 # Spaceship-Embed — Prompt-Free Agent-Memory Embedding Model
 
-**Spaceship-Embed** is a `596M`-parameter, **prompt-free (unprefixed)** English retrieval and agent-memory embedding model fine-tuned from [`microsoft/harrier-oss-v1-0.6b`](https://huggingface.co/microsoft/harrier-oss-v1-0.6b) (`Qwen3-0.6B`, 28 layers, `1,024`-dim, `32K` context, MIT license). It is built for production agent-memory stacks — including [Hindsight](https://github.com/hindsightai/hindsight) and [Honcho](https://github.com/plastic-labs/honcho) — running natively on **Hugging Face Text Embeddings Inference (TEI)** in **~1.8 GiB VRAM** with raw unprefixed queries and zero custom kernels.
+**Spaceship-Embed** is a `596M`-parameter, **prompt-free (unprefixed)** English embedding model specifically tuned for **agentic memory retrieval performance** in **[Hindsight](https://hindsight.ai)** ([`hindsightai/hindsight`](https://github.com/hindsightai/hindsight)) and **[Honcho](https://honcho.dev)** ([`plastic-labs/honcho`](https://github.com/plastic-labs/honcho)). Fine-tuned from [`microsoft/harrier-oss-v1-0.6b`](https://huggingface.co/microsoft/harrier-oss-v1-0.6b) (`Qwen3-0.6B`, 28 layers, `1,024`-dim, `32K` context, MIT license), it runs natively on **Hugging Face Text Embeddings Inference (TEI)** in **~1.8 GiB VRAM** with raw unprefixed queries and zero custom kernels.
 
 ### SpaceshipCreative Agent-Memory Model Suite
 
